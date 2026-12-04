@@ -1,11 +1,12 @@
 """Build index.html (the GitHub Pages entry point): scripts/page_template.html with
 data/eci_data.json, data/curve_fits.json (capability under other benchmark curves), data/resid_null.json (simulated null for the residual tab) and the in-browser
-ECI solver (scripts/eci_fit.js), the open-choices solver (scripts/flex_fit.js) and the fitting-choices tab's code (scripts/fit_tab.js) embedded."""
+ECI solver (scripts/eci_fit.js), the open-choices solver (scripts/flex_fit.js) the fitting-choices tab's code (scripts/fit_tab.js), the failures tab (scripts/fail_tab.js with data/failures*.json) and the cost tab
+(scripts/cost_tab.js with data/cost_time.json) embedded."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 page = (ROOT / "scripts" / "page_template.html").read_text()
-for key, src in [("/*FITTAB*/", "fit_tab.js"), ("/*FAILTAB*/", "fail_tab.js")]:   # tab code first: it holds no placeholders
+for key, src in [("/*FITTAB*/", "fit_tab.js"), ("/*FAILTAB*/", "fail_tab.js"), ("/*COSTTAB*/", "cost_tab.js")]:   # tab code first: it holds no placeholders
     assert page.count(key) == 1, key
     page = page.replace(key, (ROOT / "scripts" / src).read_text())
 fails = ROOT / "data" / "failures.json"   # notes for the fourth tab; "<" escaped so the text cannot close the script tag
@@ -13,6 +14,10 @@ costs = ROOT / "data" / "cost_index.json"   # approximate cost per model, for th
 key = "/*COSTS*/"
 assert page.count(key) == 1, key
 page = page.replace(key, costs.read_text() if costs.exists() else "null")
+ctime = ROOT / "data" / "cost_time.json"   # cost, tokens and steps per benchmark run, for the fifth tab ("<" escaped as for the notes)
+key = "/*COSTTIME*/"
+assert page.count(key) == 1, key
+page = page.replace(key, ctime.read_text().replace("<", "\\u003c") if ctime.exists() else "null")
 key = "/*FAILS*/"
 assert page.count(key) == 1, key
 if fails.exists():

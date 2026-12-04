@@ -2,12 +2,17 @@
 
 **Dashboard: https://tecunningham.github.io/eci-benchmark-logodds/**
 
-The dashboard ([`index.html`](index.html)) has four tabs:
+The dashboard ([`index.html`](index.html)) has five tabs:
 
 1. **Frontier over time.** Frontier ECI with the benchmark scores behind it, in log-odds.
 2. **Try other fitting choices.** Refit capability in your browser under a different link function, loss, clipping rule, penalty or model filter, and compare the frontier and its growth across fits. See [below](#trying-other-fitting-choices-in-the-browser).
 3. **Fit by benchmark (residuals).** One panel per benchmark: does it follow a logistic in ECI?
 4. **What frontier models still fail at.** For twelve benchmarks that are not yet saturated: ordered from least to most saturated (by the best score any model has), each with two failed tasks where a specific attempt by a current frontier model is documented (otherwise two sample tasks), as a table of task, reference answer (and how it was baselined), whether the task is solvable, and the agent's answer with its score; click a row for details. Each benchmark also has a line on whether 100% is attainable. Only evidence from the last six months is used. Sources: `data/failures_rows.json` (rows), `data/failures.json` (notes, built by `scripts/failures_curate.py` from `data/failures_full.json`).
+5. **Cost and tokens over time.** What benchmark runs cost, and how many tokens and steps they used, against each model's release date (`#tab=cost`; `cm=tok` or `cm=steps` for the other measures).
+   - **Data.** Epoch's zip has no price or token table, but 16 of its benchmark files report a dollar cost, a token count, or a step count or duration for each run: 1,050 runs in the 4 Dec 2026 download. [`scripts/cost_time.py`](scripts/cost_time.py) collects them into `data/cost_time.json`.
+   - **Top chart.** One cost number per model: the model effect from log10(cost) = model + benchmark, fitted on 659 (model, benchmark) costs (R² 0.95; a typical cost is within a factor of 1.85). Among the 19 models that set a new ECI record and have a reported cost, the trend is ×2.6 a year (×2.1 since 2025), from about $5 a task in early 2024 to about $73 in November 2026.
+   - **Panels.** One per benchmark, every run that reports the measure, with a line through the runs that set a new best score. The y-axis is the file's own column, so units differ (per task, per run, whole benchmark).
+   - **Caveats.** A cost is what the benchmark's runner paid at the time (list price × tokens, their harness and reasoning setting), not a price per token. Many of the newest rows have no cost yet. The charts show the frontier getting more expensive; they do not show a fixed score getting cheaper. This tab uses the 4 Dec download for costs, while ECI and the record-setting models come from the 18 Nov snapshot.
 
 > **Data update, 18 Nov 2026.** The data are Epoch's `benchmark_data.zip` as retrieved on 18 Nov 2026: 257 models (latest GPT-6.2 Astra, released 17 Nov 2026), 57 benchmarks, 2,895 scores. Since the 1 Oct snapshot Epoch has dropped five benchmarks from ECI (DeepSWE, HLE, Lech Mazur Writing, SWE-Bench verified, ScienceQA), added two (SpireClimb, WeirdML v3), and now drops models with fewer than four scores between 10% and 90%.
 >

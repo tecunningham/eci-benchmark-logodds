@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ECI Explorer</title>
-<meta name="description" content="Explore Epoch AI’s Epoch Capabilities Index: frontier ECI and the benchmark scores behind it, how well each benchmark fits, how ECI changes under other fitting choices, and what frontier models still fail at.">
+<meta name="description" content="Explore Epoch AI’s Epoch Capabilities Index: frontier ECI and the benchmark scores behind it, how well each benchmark fits, how ECI changes under other fitting choices, what frontier models still fail at, and what benchmark runs cost over time.">
 <meta property="og:title" content="ECI Explorer">
 <meta property="og:description" content="Frontier ECI and the benchmark scores behind it, benchmark-by-benchmark fit, alternative fitting choices, and what frontier models still fail at.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -122,6 +122,11 @@ details.wmodes{margin-top:4px}details.wmodes summary{cursor:pointer}
  table.wt tr.wrow{border-top:1px solid var(--line)}table.wt td{border-top:0;padding:6px 10px}tr.wdet td::before{content:none}tr.wdet[hidden]{display:none}}
 p.src{font-size:14px;color:var(--muted);margin:0 0 12px}
 a{color:var(--accent)}
+h2.ch{font-size:15px;font-weight:600;margin:16px 0 2px}
+#csum{font-size:13.5px;margin:2px 0 6px;max-width:100ch}
+#cidx{width:100%;height:440px}
+#cplot{width:100%;min-height:300px}
+@media (max-width:600px){#cidx{height:340px}}
 .notes{color:var(--muted);font-size:13.5px;max-width:82ch;margin-top:10px}
 .notes p{margin:6px 0}
 </style></head>
@@ -133,6 +138,7 @@ a{color:var(--accent)}
  <button role="tab" data-tab="fit" aria-selected="false">Try other fitting choices</button>
  <button role="tab" data-tab="resid" aria-selected="false">Fit by benchmark (residuals)</button>
  <button role="tab" data-tab="fail" aria-selected="false">What frontier models still fail at</button>
+ <button role="tab" data-tab="cost" aria-selected="false">Cost and tokens over time</button>
 </nav>
 <div id="ftab">
 <div class="controls">
@@ -222,6 +228,26 @@ a{color:var(--accent)}
 <div id="wbody"></div>
 <div class="notes" id="wnotes"></div>
 </div>
+<div id="ctab" hidden>
+<div class="controls">
+ <div class="seg" role="group" aria-label="Measure">
+  <button data-cm="cost" aria-pressed="true">Cost ($)</button>
+  <button data-cm="tok" aria-pressed="false">Tokens</button>
+  <button data-cm="steps" aria-pressed="false">Steps or time</button>
+ </div>
+ <label>Highlight lab <select id="clab"><option value="">None</option></select></label>
+</div>
+<div id="cidxwrap">
+ <h2 class="ch">What frontier models cost to run on benchmarks</h2>
+ <p id="csum"></p>
+ <div class="rkey" id="ckey0"></div>
+ <div id="cidx"></div>
+</div>
+<h2 class="ch" id="cph"></h2>
+<div class="rkey" id="ckey"></div>
+<div id="cplot"></div>
+<div class="notes" id="cnotes"></div>
+</div>
 <p class="lede" id="lede"></p>
 <details class="fit" id="fitbox"><summary><b>Benchmarks in the ECI fit:</b> <span id="fitstat"></span></summary>
  <p id="fitmsg"></p>
@@ -241,7 +267,7 @@ function showFallback(){document.getElementById('plot').hidden=true;document.que
 /*FLEX*/
 if(typeof Plotly==='undefined'){showFallback()}
 else try{
-const RAW=/*DATA*/,CF=/*CURVES*/,RN=/*RNULL*/,FAILS=/*FAILS*/,COSTS=/*COSTS*/;
+const RAW=/*DATA*/,CF=/*CURVES*/,RN=/*RNULL*/,FAILS=/*FAILS*/,COSTS=/*COSTS*/,CT=/*COSTTIME*/;
 const sel=document.getElementById('hl'),FIT=RAW.fit,EPS=0.01;
 CF.variants=CF.variants.filter(v=>v.theta.length===RAW.models.length&&v.imp.length===RAW.b.length);
 const RNOK=RN.b.length===RAW.b.length&&RN.b.every((x,k)=>x.name===RAW.b[k].name);
@@ -362,7 +388,7 @@ function changed(fromHash){
  if(tab==='fit'){fitmsg.className='';fitmsg.textContent='Untick benchmarks to leave them out of the fit above.'}
  derive();build();if(!fromHash)saveHash();
 }
-function saveHash(){const off=B.filter(d=>!d.on).map(d=>d.k);const h=[lab?'lab='+encodeURIComponent(lab):'',off.length?'drop='+off.join('.'):'',curve!=='eci'?'curve='+curve:'',scale!=='logodds'?'scale='+scale:'',FROM!==RAW.start?'from='+FROM:'',hm&&tab==='frontier'?'m='+encodeURIComponent(hm):'',tab!=='frontier'?'tab='+tab:'',tab==='resid'&&rY!=='logodds'?'ry='+rY:'',tab==='resid'&&rShow!=='scores'?'rshow='+rShow:'',tab==='resid'&&rX!=='shared'?'rx='+rX:'',tab==='resid'&&rSort!=='area'?'rsort='+rSort:'',tab==='fit'&&XK.some(k=>xc[k]!==XDEF[k])?'x='+XK.map(k=>xc[k]).join('_'):'',tab==='fit'&&xCap?'xc='+xCap:''].filter(Boolean).join('&');
+function saveHash(){const off=B.filter(d=>!d.on).map(d=>d.k);const h=[lab?'lab='+encodeURIComponent(lab):'',off.length?'drop='+off.join('.'):'',curve!=='eci'?'curve='+curve:'',scale!=='logodds'?'scale='+scale:'',FROM!==RAW.start?'from='+FROM:'',hm&&tab==='frontier'?'m='+encodeURIComponent(hm):'',tab!=='frontier'?'tab='+tab:'',tab==='resid'&&rY!=='logodds'?'ry='+rY:'',tab==='resid'&&rShow!=='scores'?'rshow='+rShow:'',tab==='resid'&&rX!=='shared'?'rx='+rX:'',tab==='resid'&&rSort!=='area'?'rsort='+rSort:'',tab==='fit'&&XK.some(k=>xc[k]!==XDEF[k])?'x='+XK.map(k=>xc[k]).join('_'):'',tab==='fit'&&xCap?'xc='+xCap:'',tab==='cost'&&cM!=='cost'?'cm='+cM:''].filter(Boolean).join('&');
  try{history.replaceState(null,'',h?'#'+h:location.pathname+location.search)}catch(e){}}
 function readHash(){
  const g=k=>decodeURIComponent((location.hash.match(new RegExp(k+'=([^&]*)'))||[])[1]||'');
@@ -370,7 +396,7 @@ function readHash(){
  curve=CURVES[g('curve')]?g('curve'):'eci';cs.value=curve;scale=g('scale')==='implied'?'implied':'logodds';
  hm=M.some(o=>o.m===g('m'))?g('m'):'';
  FROM=[...fs_.options].some(o=>o.value===g('from'))?g('from'):RAW.start;fs_.value=FROM;syncButtons();
- tab=g('tab')==='resid'?'resid':g('tab')==='fit'?'fit':g('tab')==='fail'?'fail':'frontier';{const v=g('x').split('_');xc={...XDEF};if(v.length===XK.length)XK.forEach((k,j)=>{const o=document.getElementById('x'+k);if([...o.options].some(q=>q.value===v[j]))xc[k]=v[j]});XK.forEach(k=>document.getElementById('x'+k).value=xc[k])}{const o=document.getElementById('xcap'),v=g('xc');xCap=[...o.options].some(q=>q.value===v)?+v:0;o.value=String(xCap)}rY=g('ry')==='linear'?'linear':'logodds';rShow=g('rshow')==='resid'?'resid':'scores';rX=g('rx')==='own'?'own':'shared';{const v=g('rsort'),o=document.getElementById('rsort');if([...o.options].some(x=>x.value===v)){rSort=v;o.value=v}}syncTabs();
+ tab=g('tab')==='resid'?'resid':g('tab')==='fit'?'fit':g('tab')==='fail'?'fail':g('tab')==='cost'?'cost':'frontier';cM=CIX[g('cm')]?g('cm'):'cost';{const v=g('x').split('_');xc={...XDEF};if(v.length===XK.length)XK.forEach((k,j)=>{const o=document.getElementById('x'+k);if([...o.options].some(q=>q.value===v[j]))xc[k]=v[j]});XK.forEach(k=>document.getElementById('x'+k).value=xc[k])}{const o=document.getElementById('xcap'),v=g('xc');xCap=[...o.options].some(q=>q.value===v)?+v:0;o.value=String(xCap)}rY=g('ry')==='linear'?'linear':'logodds';rShow=g('rshow')==='resid'?'resid':'scores';rX=g('rx')==='own'?'own':'shared';{const v=g('rsort'),o=document.getElementById('rsort');if([...o.options].some(x=>x.value===v)){rSort=v;o.value=v}}syncTabs();
  const off=new Set(g('drop').split('.').filter(Boolean).map(Number));B.forEach(d=>d.on=!off.has(d.k));
  if(off.size)document.getElementById('fitbox').open=true;
 }
@@ -436,6 +462,7 @@ function build(){
  if(tab==='resid'){buildResid();return}
  if(tab==='fit'){buildFit();return}
  if(tab==='fail'){buildFail();return}
+ if(tab==='cost'){buildCost();return}
  const tr=[];
  B.forEach(d=>{
   const on=(!hl||hl===d.name)&&(!ha||ha===d.area)&&hmHas(d), op=on?(d.on||hl===d.name?1:0.22):0.07, big=hl===d.name;
@@ -493,7 +520,8 @@ function smooth(xs,ys,lo,hi){const h=Math.max(2.5,(hi-lo)/7),out=[];
  return out}
 function syncTabs(){
  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
- document.getElementById('ftab').hidden=tab!=='frontier';document.getElementById('fnotes').hidden=tab!=='frontier';document.getElementById('rtab').hidden=tab!=='resid';document.getElementById('xtab').hidden=tab!=='fit';document.getElementById('wtab').hidden=tab!=='fail';document.getElementById('fitbox').hidden=tab==='fail';
+ document.getElementById('ftab').hidden=tab!=='frontier';document.getElementById('fnotes').hidden=tab!=='frontier';document.getElementById('rtab').hidden=tab!=='resid';document.getElementById('xtab').hidden=tab!=='fit';document.getElementById('wtab').hidden=tab!=='fail';document.getElementById('ctab').hidden=tab!=='cost';document.getElementById('fitbox').hidden=tab==='fail'||tab==='cost';
+ document.querySelectorAll('[data-cm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cm===cM));
  [['rshow',rShow],['ry',rY],['rx',rX],['rcol',rCol]].forEach(([k,v])=>document.querySelectorAll('[data-'+k+']').forEach(b=>b.setAttribute('aria-pressed',b.dataset[k]===v)));
 }
 function buildResid(){
@@ -588,6 +616,7 @@ function buildResid(){
 }
 /*FITTAB*/
 /*FAILTAB*/
+/*COSTTAB*/
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;syncTabs();changed()});
 [['rshow',v=>rShow=v],['ry',v=>rY=v],['rx',v=>rX=v],['rcol',v=>rCol=v]].forEach(([k,f])=>document.querySelectorAll('[data-'+k+']').forEach(b=>b.onclick=()=>{f(b.dataset[k]);syncTabs();build();saveHash()}));
 const rls=document.getElementById('rlab');RAW.labs.forEach(l=>{const o=document.createElement('option');o.value=o.textContent=l;rls.appendChild(o)});
