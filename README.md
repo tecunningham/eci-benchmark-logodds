@@ -2,7 +2,7 @@
 
 **Dashboard: https://tecunningham.github.io/eci-benchmark-logodds/**
 
-The dashboard ([`index.html`](index.html)) has five tabs:
+The dashboard ([`index.html`](index.html)) has six tabs:
 
 1. **Frontier over time.** Frontier ECI with the benchmark scores behind it, in log-odds.
 2. **Try other fitting choices.** Refit capability in your browser under a different link function, loss, clipping rule, penalty or model filter, and compare the frontier and its growth across fits. See [below](#trying-other-fitting-choices-in-the-browser).
@@ -13,6 +13,21 @@ The dashboard ([`index.html`](index.html)) has five tabs:
    - **Top chart.** One cost number per model: the model effect from log10(cost) = model + benchmark, fitted on 659 (model, benchmark) costs (R² 0.95; a typical cost is within a factor of 1.85). Among the 19 models that set a new ECI record and have a reported cost, the trend is ×2.6 a year (×2.1 since 2025), from about $5 a task in early 2024 to about $73 in November 2026.
    - **Panels.** One per benchmark, every run that reports the measure, with a line through the runs that set a new best score. The y-axis is the file's own column, so units differ (per task, per run, whole benchmark).
    - **Caveats.** A cost is what the benchmark's runner paid at the time (list price × tokens, their harness and reasoning setting), not a price per token. Many of the newest rows have no cost yet. The charts show the frontier getting more expensive; they do not show a fixed score getting cheaper. This tab uses the 4 Dec download for costs, while ECI and the record-setting models come from the 18 Nov snapshot.
+6. **Maths and open problems.** The eight maths benchmarks in ECI, and lists of open maths problems placed on the same scale (`#tab=math`; `my=logodds` for a log-odds axis).
+   - **Reading a benchmark's curve as a difficulty distribution.** ECI's curve, score = sigmoid(slope × (ECI − difficulty)), is the cumulative distribution of item difficulty if an item is solved once a model's ECI passes it: a logistic with mean = difficulty and standard deviation π ÷ (√3 × slope). The maths benchmarks have spreads from 6.7 ECI points (ProofBench) to 28.6 (GSM8K), median 9.7.
+   - **Open problems.** A list of open problems has only the date an AI resolved each one. [`scripts/math_open.py`](scripts/math_open.py) takes the capability at work on a date to be the public frontier's ECI, treats a problem resolved while the frontier stood at one level as having a difficulty between the previous level and that one (still-open problems lie above the latest frontier), and fits the same logistic by maximum likelihood.
+   - **Result.** Open problems are about as spread out as a typical maths benchmark, and centred a little above the frontier (174.2):
+
+     | Collection | Problems | Resolved by AI | Mean difficulty (90% interval) | Spread, sd (90% interval) | ÷ median maths benchmark |
+     |---|---|---|---|---|---|
+     | Named open problems ([Binder](https://defensesindepth.bio/quantifying-the-mathocalypse/)), to 2 Dec 2026 | 634 | 137 | 181.4 (176.6–189.7) | 10.7 (6.0–16.5) | 1.1 |
+     | The same, accepted or Lean-checked results only | 634 | 80 | 186.4 (179.7–197.4) | 11.7 (6.7–18.3) | 1.2 |
+     | Erdős problems ([database](https://github.com/teorth/erdosproblems) and AI wiki), to 30 Jun 2026 | 714 | 69 | 175.0 (169.8–184.0) | 8.8 (5.7–13.8) | 0.9 |
+     | FrontierMath Open Problems (Epoch), to 14 Sep 2026 | 53 | 8 | 180.7 (172.4–202.9) | 12.2 (5.6–28.9) | 1.3 |
+
+     Short lists (Millennium Prize 2 of 6 resolved, Smale 3 of 10, Hilbert 1 of 11, Landau 0 of 4, Bloom's top 10 Erdős problems 4 of 9, and others from [ai-discovery-data](https://github.com/tecunningham/ai-discovery-data)) get a mean only, with the slope borrowed from a larger collection.
+   - **Caveats.** Only the bottom 10–22% of each list is observed, so the spread is that of a logistic matched to a lower tail: a curve with a long upper tail gives 16–21 points. The capability that resolved a problem is unknown (most of Binder's resolutions since September are by unreleased models): assuming it leads the public frontier by 3–6 months gives 5–6 points for Binder's list and 10–15 for the Erdős problems. Resolutions come in batches and need someone to try, which makes curves look steeper. Benchmark scores are single cheap runs while open problems got as much effort as anyone chose, so compare spreads, not means. A back-test (refitting 12 benchmarks on only the models released before their best score passed 20%) gives 0.88 times the all-data spread at the median.
+   - **Data.** [`scripts/open_problems_data.py`](scripts/open_problems_data.py) builds `data/open_problems.json` from Binder's interactive page, the Erdős database and its wiki, and ai-discovery-data; `math_open.py` writes `data/math_open.json`.
 
 > **Data update, 18 Nov 2026.** The data are Epoch's `benchmark_data.zip` as retrieved on 18 Nov 2026: 257 models (latest GPT-6.2 Astra, released 17 Nov 2026), 57 benchmarks, 2,895 scores. Since the 1 Oct snapshot Epoch has dropped five benchmarks from ECI (DeepSWE, HLE, Lech Mazur Writing, SWE-Bench verified, ScienceQA), added two (SpireClimb, WeirdML v3), and now drops models with fewer than four scores between 10% and 90%.
 >
