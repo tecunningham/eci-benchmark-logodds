@@ -82,6 +82,7 @@ function buildMath(){
   +'<span>Click a name, here or on the chart, to highlight it; click again to clear.</span>';
  el('mkey').querySelectorAll('[data-mhi]').forEach(b=>b.onclick=()=>{mHi=mHi===b.dataset.mhi?'':b.dataset.mhi;buildMath()});
  {const g=el('mcurve');if(g.removeAllListeners)g.removeAllListeners('plotly_clickannotation');g.on('plotly_clickannotation',e=>{const n=e.annotation&&e.annotation.name;if(n){mHi=mHi===n?'':n;buildMath()}})}
+ mDeclutter(el('mcurve'));
 
  // ---------- chart 2: where the difficulty sits ----------
  const Q9=Math.log(9),Q3=Math.log(3);
@@ -156,6 +157,29 @@ function buildMath(){
   +'FrontierMath Open Problems, Ben Green’s 100 problems, The Open Problems Project, Thurston’s questions and the top 10 Erdős problems: <a href="https://github.com/tecunningham/ai-discovery-data">ai-discovery-data</a>, with statuses read in August and September 2026 (Green’s list as of its December 2025 revision; the top 10 brought up to December from the other two sources). '
   +'FrontierMath Erdős: Epoch’s <a href="https://epoch.ai/latest/announcing-frontiermath-erdos">benchmark</a> of 68 Erdős problems open as of August 2026, chosen by Thomas Bloom and checked in Lean, from Epoch’s data download of 8 Dec 2026; two of its models (Gemini 4 Neon and Hydrogen) are newer than this page’s 18 Nov ECI snapshot and use their ECI from the 8 Dec data. '
   +'Benchmarks: Epoch’s published difficulty and slope. The International Mathematical Olympiad is not an ECI benchmark; OTIS Mock AIME (competition problems) and ProofBench (proofs) are the nearest. Hover a row of the table for what its collection counts. Built by <code>scripts/open_problems_data.py</code> and <code>scripts/math_open.py</code>.</p>';
+}
+// Move the set labels on the first chart so that no two overlap: each label is tried at its own offset, then shifted up or down
+// in steps (and flipped to the other side of its point) until its box is clear of the labels already placed and inside the plot.
+function mDeclutter(gd){
+ const L=gd._fullLayout;if(!L||!L._size||!L.annotations)return;
+ const S=L._size,xa=L.xaxis,ya=L.yaxis,cv=mDeclutter.cv||(mDeclutter.cv=document.createElement('canvas').getContext('2d'));
+ cv.font='600 11px Public Sans, system-ui, sans-serif';
+ const A=gd.layout.annotations.map(a=>Object.assign({},a)),placed=[],H=15,pad=3;
+ const idx=A.map((a,i)=>i).filter(i=>A[i].name&&A[i].showarrow);
+ idx.forEach(i=>{const a=A[i];a._X=S.l+xa.l2p(xa.d2l(a.x));a._Y=S.t+ya.l2p(ya.d2l(a.y));a._w=cv.measureText(a.text.replace(/<[^>]+>/g,'')).width+6});
+ // labels nearest the top of the plot first, so the stack grows downward from there
+ idx.sort((i,j)=>(A[i]._Y+A[i].ay)-(A[j]._Y+A[j].ay));
+ const box=(a,ax,ay,right)=>{const x0=right?a._X+ax-a._w:a._X+ax,y0=a._Y+ay-H/2;return[x0,y0,x0+a._w,y0+H]};
+ const hit=b=>placed.some(q=>b[0]<q[2]+pad&&q[0]<b[2]+pad&&b[1]<q[3]+pad&&q[1]<b[3]+pad);
+ const inside=b=>b[0]>=S.l-2&&b[2]<=S.l+S.w+2&&b[1]>=S.t-2&&b[3]<=S.t+S.h+2;
+ idx.forEach(i=>{const a=A[i],right0=a.xanchor==='right';let best=null;
+  for(let k=0;k<=24&&!best;k++){const dy=(k%2?1:-1)*Math.ceil(k/2)*(H/2+2);
+   for(const right of[right0,!right0]){const ax=right?-Math.abs(a.ax):Math.abs(a.ax),ay=a.ay+dy,b=box(a,ax,ay,right);
+    if(!hit(b)&&inside(b)){best={ax,ay,right,b};break}}}
+  if(!best){const b=box(a,a.ax,a.ay,right0);best={ax:a.ax,ay:a.ay,right:right0,b}}
+  a.ax=best.ax;a.ay=best.ay;a.xanchor=best.right?'right':'left';placed.push(best.b)});
+ A.forEach(a=>{delete a._X;delete a._Y;delete a._w});
+ Plotly.relayout(gd,{annotations:A});
 }
 document.querySelectorAll('[data-my]').forEach(b=>b.onclick=()=>{mY=b.dataset.my;syncTabs();build();saveHash()});
 document.querySelectorAll('[data-mx]').forEach(b=>b.onclick=()=>{mX=b.dataset.mx;mFit=null;syncTabs();build();saveHash()});
