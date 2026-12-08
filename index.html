@@ -1256,7 +1256,7 @@ function buildMath(){
  ann.push({x:vx,y:1,xref:'x',yref:'paper',text:isD?'ECI data to '+snapMon:'frontier, '+snapMon+' ('+f1(top)+')',showarrow:false,xanchor:'right',yanchor:'bottom',xshift:-3,font:{size:11,color:mut}});
  Plotly.react('mcurve',tr,{paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font,margin:{l:narrow?42:54,r:12,t:22,b:42},height:narrow?380:520,hovermode:'closest',dragmode:narrow?false:'zoom',showlegend:false,annotations:ann,hoverlabel:{font:{family:font.family,size:12}},
   shapes:[{type:'line',x0:vx,x1:vx,y0:0,y1:1,yref:'paper',line:{color:mut,width:1,dash:'dot'}}],
-  xaxis:isD?{type:'date',range:[D0,fitOn?D1:iso(snapT+(narrow?40:330)*DAY)],gridcolor:grid,zeroline:false,tickfont:{color:mut},fixedrange:narrow}:{range:[X0,X1],gridcolor:grid,zeroline:false,tickfont:{color:mut},fixedrange:narrow,title:{text:'ECI',font:{color:mut,size:12}}},
+  xaxis:isD?{type:'date',range:[D0,fitOn?D1:iso(snapT+(narrow?40:Math.max(330,Math.ceil(230*(snapT-+new Date(D0))/DAY/Math.max(200,W-66-230))))*DAY)],gridcolor:grid,zeroline:false,tickfont:{color:mut},fixedrange:narrow}:{range:[X0,X1],gridcolor:grid,zeroline:false,tickfont:{color:mut},fixedrange:narrow,title:{text:'ECI',font:{color:mut,size:12}}},
   yaxis:{range:yr,tickvals:tv.map(ty),ticktext:tv.map(v=>Math.round(100*v)+'%'),gridcolor:grid,zeroline:false,tickfont:{color:mut},fixedrange:narrow,title:narrow?undefined:{text:'Share of items solved',font:{color:mut,size:12}}}},cfg);
  el('mh1').textContent=isD?'Share solved over calendar time':'Share solved against ECI';
  const chip=([n,c,o])=>'<button type="button" data-mhi="'+mEsc(n).replace(/"/g,'&quot;')+'" aria-pressed="'+(mHi===n)+'" style="font:inherit;font-size:12.5px;cursor:pointer;border:1px solid '+(mHi===n?c:line)+';border-radius:12px;padding:1px 9px 1px 7px;background:'+css('--panel')+';color:'+ink+';opacity:'+(dim(n)?0.5:1)+(mHi===n?';font-weight:600':'')+'"><i style="border-top:3px solid '+c+';width:14px;margin-right:5px"></i>'+mEsc(n)+'</button>';
@@ -1342,34 +1342,42 @@ function buildMath(){
   +'FrontierMath Erdős: Epoch’s <a href="https://epoch.ai/latest/announcing-frontiermath-erdos">benchmark</a> of 68 Erdős problems open as of August 2026, chosen by Thomas Bloom and checked in Lean, from Epoch’s data download of 8 Dec 2026; two of its models (Gemini 4 Neon and Hydrogen) are newer than this page’s 18 Nov ECI snapshot and use their ECI from the 8 Dec data. '
   +'Benchmarks: Epoch’s published difficulty and slope. The International Mathematical Olympiad is not an ECI benchmark; OTIS Mock AIME (competition problems) and ProofBench (proofs) are the nearest. Hover a row of the table for what its collection counts. Built by <code>scripts/open_problems_data.py</code> and <code>scripts/math_open.py</code>.</p>';
 }
-// Move the set labels on the first chart so that no two overlap and, where possible, none sits on a drawn line. Each label is
-// tried at offsets above and below its point, on either side and with longer leaders; the clear spot nearest its own is kept.
+// Move the set labels on the first chart so they stay readable. Each label is tried at offsets above and below its point, on
+// either side and with longer leaders. A spot is ruled out if the label overlaps another label, leaves the plot, or its leader
+// crosses another label's leader or box; among the rest, the one covering and crossing the fewest drawn lines, nearest its own spot, wins.
 function mDeclutter(gd){
  const L=gd._fullLayout;if(!L||!L._size||!L.annotations)return;
  const S=L._size,xa=L.xaxis,ya=L.yaxis,cv=mDeclutter.cv||(mDeclutter.cv=document.createElement('canvas').getContext('2d'));
  cv.font='600 11px Public Sans, system-ui, sans-serif';
  const px=x=>S.l+xa.l2p(xa.d2l(x)),py=y=>S.t+ya.l2p(ya.d2l(y));
- // points along every drawn line (steps drawn as horizontal then vertical), every 3 px
- const P=[];(gd._fullData||[]).forEach(t=>{if(!t.visible||!/lines/.test(t.mode||'')||!t.x)return;let x0=null,y0=null;
+ // points along every drawn line (steps drawn as horizontal then vertical), every 2 px, in a grid of 4-px cells
+ const G=new Map(),key=(x,y)=>(x>>2)*10000+(y>>2),add=(x,y)=>G.set(key(x,y),1);
+ (gd._fullData||[]).forEach(t=>{if(!t.visible||!/lines/.test(t.mode||'')||!t.x)return;let x0=null,y0=null;
+  const seg=(a,b,c,d)=>{const n=Math.max(1,Math.ceil(Math.hypot(c-a,d-b)/2));for(let q=0;q<=n;q++)add(a+(c-a)*q/n,b+(d-b)*q/n)};
   for(let k=0;k<t.x.length;k++){if(t.x[k]==null||t.y[k]==null){x0=null;continue}const x1=px(t.x[k]),y1=py(t.y[k]);if(!isFinite(x1)||!isFinite(y1))continue;
-   if(x0!=null){const seg=(a,b,c,d)=>{const n=Math.max(1,Math.ceil(Math.hypot(c-a,d-b)/3));for(let q=0;q<=n;q++)P.push([a+(c-a)*q/n,b+(d-b)*q/n])};
-    if(t.line&&t.line.shape==='hv'){seg(x0,y0,x1,y0);seg(x1,y0,x1,y1)}else seg(x0,y0,x1,y1)}
+   if(x0!=null){if(t.line&&t.line.shape==='hv'){seg(x0,y0,x1,y0);seg(x1,y0,x1,y1)}else seg(x0,y0,x1,y1)}
    x0=x1;y0=y1}});
- const A=gd.layout.annotations.map(a=>Object.assign({},a)),placed=[],H=16,pad=2;
+ const inBox=b=>{let n=0;for(let x=b[0];x<b[2];x+=4)for(let y=b[1];y<b[3];y+=4)if(G.has(key(x,y)))n++;return n};
+ // drawn lines a leader passes over, skipping the few px next to its own point
+ const onLeader=(x0,y0,x1,y1)=>{const d=Math.hypot(x1-x0,y1-y0),n=Math.ceil(d/4);let c=0;for(let q=0;q<=n;q++){const f=q/n;if(f*d<6)continue;if(G.has(key(x0+(x1-x0)*f,y0+(y1-y0)*f)))c++}return c};
+ const cross=(a,b)=>{const o=(p,q,r)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]));
+  return o(a[0],a[1],b[0])!==o(a[0],a[1],b[1])&&o(b[0],b[1],a[0])!==o(b[0],b[1],a[1])};
+ const segBox=(sg,b)=>{const[[x0,y0],[x1,y1]]=sg;for(let q=1;q<20;q++){const x=x0+(x1-x0)*q/20,y=y0+(y1-y0)*q/20;if(x>b[0]&&x<b[2]&&y>b[1]&&y<b[3])return true}return false};
+ const A=gd.layout.annotations.map(a=>Object.assign({},a)),boxes=[],legs=[],H=16,pad=2;
  const idx=A.map((a,i)=>i).filter(i=>A[i].name&&A[i].showarrow);
  idx.forEach(i=>{const a=A[i];a._X=px(a.x);a._Y=py(a.y);a._w=cv.measureText(a.text.replace(/<[^>]+>/g,'')).width+8});
- idx.sort((i,j)=>(A[i]._Y+A[i].ay)-(A[j]._Y+A[j].ay));
+ idx.sort((i,j)=>A[i]._Y-A[j]._Y);
  const box=(a,ax,ay,right)=>{const x0=right?a._X+ax-a._w:a._X+ax,y0=a._Y+ay-H/2;return[x0,y0,x0+a._w,y0+H]};
- const over=b=>placed.some(q=>b[0]<q[2]+pad&&q[0]<b[2]+pad&&b[1]<q[3]+pad&&q[1]<b[3]+pad);
+ const over=b=>boxes.some(q=>b[0]<q[2]+pad&&q[0]<b[2]+pad&&b[1]<q[3]+pad&&q[1]<b[3]+pad);
  const inside=b=>b[0]>=S.l&&b[2]<=S.l+S.w&&b[1]>=S.t&&b[3]<=S.t+S.h;
- const lines=b=>{let n=0;for(const p of P)if(p[0]>b[0]&&p[0]<b[2]&&p[1]>b[1]&&p[1]<b[3])n++;return n};
  idx.forEach(i=>{const a=A[i],right0=a.xanchor==='right',L0=Math.abs(a.ax);let best=null;
-  for(let k=-14;k<=14;k++)for(const right of[right0,!right0])for(const len of[L0,L0+30,L0+70]){
+  for(let k=-16;k<=16;k++)for(const right of[right0,!right0])for(const len of[L0,L0+25,L0+55,L0+95]){
    const ax=right?-len:len,ay=a.ay+k*(H/2+1),b=box(a,ax,ay,right);if(over(b)||!inside(b))continue;
-   const cost=lines(b)*6+Math.abs(k)*0.6+(right!==right0?2:0)+(len-L0)/15;
-   if(!best||cost<best.cost)best={ax,ay,right,b,cost}}
-  if(!best){const b=box(a,a.ax,a.ay,right0);best={ax:a.ax,ay:a.ay,right:right0,b}}
-  a.ax=best.ax;a.ay=best.ay;a.xanchor=best.right?'right':'left';placed.push(best.b)});
+   const sg=[[a._X,a._Y],[a._X+ax,a._Y+ay]];if(legs.some(l=>cross(l,sg))||boxes.some(q=>segBox(sg,q))||legs.some(l=>segBox(l,b)))continue;
+   const cost=inBox(b)*4+onLeader(a._X,a._Y,a._X+ax,a._Y+ay)*3+Math.abs(k)*0.5+(right!==right0?3:0)+(len-L0)/12;
+   if(!best||cost<best.cost)best={ax,ay,right,b,sg,cost}}
+  if(!best){const b=box(a,a.ax,a.ay,right0);best={ax:a.ax,ay:a.ay,right:right0,b,sg:[[a._X,a._Y],[a._X+a.ax,a._Y+a.ay]]}}
+  a.ax=best.ax;a.ay=best.ay;a.xanchor=best.right?'right':'left';boxes.push(best.b);legs.push(best.sg)});
  A.forEach(a=>{delete a._X;delete a._Y;delete a._w});
  Plotly.relayout(gd,{annotations:A});
 }
