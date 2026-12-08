@@ -264,6 +264,7 @@ h2.ch{font-size:15px;font-weight:600;margin:16px 0 2px}
   <button data-mg="open" aria-pressed="false">Open problems</button>
  </div>
  <label><input type="checkbox" id="mold"> Show the two superseded FrontierMath sets</label>
+ <label><input type="checkbox" id="mfit"> Show fitted curves</label>
  <div class="seg" role="group" aria-label="Vertical scale">
   <button data-my="linear" aria-pressed="true">Share solved</button>
   <button data-my="logodds" aria-pressed="false">Log-odds</button>
@@ -418,7 +419,7 @@ function changed(fromHash){
  if(tab==='fit'){fitmsg.className='';fitmsg.textContent='Untick benchmarks to leave them out of the fit above.'}
  derive();build();if(!fromHash)saveHash();
 }
-function saveHash(){const off=B.filter(d=>!d.on).map(d=>d.k);const h=[lab?'lab='+encodeURIComponent(lab):'',off.length?'drop='+off.join('.'):'',curve!=='eci'?'curve='+curve:'',scale!=='logodds'?'scale='+scale:'',FROM!==RAW.start?'from='+FROM:'',hm&&tab==='frontier'?'m='+encodeURIComponent(hm):'',tab!=='frontier'?'tab='+tab:'',tab==='resid'&&rY!=='logodds'?'ry='+rY:'',tab==='resid'&&rShow!=='scores'?'rshow='+rShow:'',tab==='resid'&&rX!=='shared'?'rx='+rX:'',tab==='resid'&&rSort!=='area'?'rsort='+rSort:'',tab==='fit'&&XK.some(k=>xc[k]!==XDEF[k])?'x='+XK.map(k=>xc[k]).join('_'):'',tab==='fit'&&xCap?'xc='+xCap:'',tab==='cost'&&cM!=='cost'?'cm='+cM:'',tab==='math'&&mY!=='linear'?'my='+mY:'',tab==='math'&&mX!=='eci'?'mx='+mX:'',tab==='math'&&mG!=='both'?'mg='+mG:'',tab==='math'&&mOld?'mo=1':''].filter(Boolean).join('&');
+function saveHash(){const off=B.filter(d=>!d.on).map(d=>d.k);const h=[lab?'lab='+encodeURIComponent(lab):'',off.length?'drop='+off.join('.'):'',curve!=='eci'?'curve='+curve:'',scale!=='logodds'?'scale='+scale:'',FROM!==RAW.start?'from='+FROM:'',hm&&tab==='frontier'?'m='+encodeURIComponent(hm):'',tab!=='frontier'?'tab='+tab:'',tab==='resid'&&rY!=='logodds'?'ry='+rY:'',tab==='resid'&&rShow!=='scores'?'rshow='+rShow:'',tab==='resid'&&rX!=='shared'?'rx='+rX:'',tab==='resid'&&rSort!=='area'?'rsort='+rSort:'',tab==='fit'&&XK.some(k=>xc[k]!==XDEF[k])?'x='+XK.map(k=>xc[k]).join('_'):'',tab==='fit'&&xCap?'xc='+xCap:'',tab==='cost'&&cM!=='cost'?'cm='+cM:'',tab==='math'&&mY!=='linear'?'my='+mY:'',tab==='math'&&mX!=='eci'?'mx='+mX:'',tab==='math'&&mG!=='both'?'mg='+mG:'',tab==='math'&&mOld?'mo=1':'',tab==='math'&&mFit!=null&&mFit!==(mX==='eci')?'mf='+(mFit?1:0):''].filter(Boolean).join('&');
  try{history.replaceState(null,'',h?'#'+h:location.pathname+location.search)}catch(e){}}
 function readHash(){
  const g=k=>decodeURIComponent((location.hash.match(new RegExp(k+'=([^&]*)'))||[])[1]||'');
@@ -426,7 +427,7 @@ function readHash(){
  curve=CURVES[g('curve')]?g('curve'):'eci';cs.value=curve;scale=g('scale')==='implied'?'implied':'logodds';
  hm=M.some(o=>o.m===g('m'))?g('m'):'';
  FROM=[...fs_.options].some(o=>o.value===g('from'))?g('from'):RAW.start;fs_.value=FROM;syncButtons();
- tab=g('tab')==='resid'?'resid':g('tab')==='fit'?'fit':g('tab')==='fail'?'fail':g('tab')==='cost'?'cost':g('tab')==='math'?'math':'frontier';mY=g('my')==='logodds'?'logodds':'linear';mX=g('mx')==='date'?'date':'eci';mG=['bench','open'].includes(g('mg'))?g('mg'):'both';mOld=g('mo')==='1';cM=CIX[g('cm')]?g('cm'):'cost';{const v=g('x').split('_');xc={...XDEF};if(v.length===XK.length)XK.forEach((k,j)=>{const o=document.getElementById('x'+k);if([...o.options].some(q=>q.value===v[j]))xc[k]=v[j]});XK.forEach(k=>document.getElementById('x'+k).value=xc[k])}{const o=document.getElementById('xcap'),v=g('xc');xCap=[...o.options].some(q=>q.value===v)?+v:0;o.value=String(xCap)}rY=g('ry')==='linear'?'linear':'logodds';rShow=g('rshow')==='resid'?'resid':'scores';rX=g('rx')==='own'?'own':'shared';{const v=g('rsort'),o=document.getElementById('rsort');if([...o.options].some(x=>x.value===v)){rSort=v;o.value=v}}syncTabs();
+ tab=g('tab')==='resid'?'resid':g('tab')==='fit'?'fit':g('tab')==='fail'?'fail':g('tab')==='cost'?'cost':g('tab')==='math'?'math':'frontier';mY=g('my')==='logodds'?'logodds':'linear';mX=g('mx')==='date'?'date':'eci';mG=['bench','open'].includes(g('mg'))?g('mg'):'both';mOld=g('mo')==='1';mFit=g('mf')==='1'?true:g('mf')==='0'?false:null;cM=CIX[g('cm')]?g('cm'):'cost';{const v=g('x').split('_');xc={...XDEF};if(v.length===XK.length)XK.forEach((k,j)=>{const o=document.getElementById('x'+k);if([...o.options].some(q=>q.value===v[j]))xc[k]=v[j]});XK.forEach(k=>document.getElementById('x'+k).value=xc[k])}{const o=document.getElementById('xcap'),v=g('xc');xCap=[...o.options].some(q=>q.value===v)?+v:0;o.value=String(xCap)}rY=g('ry')==='linear'?'linear':'logodds';rShow=g('rshow')==='resid'?'resid':'scores';rX=g('rx')==='own'?'own':'shared';{const v=g('rsort'),o=document.getElementById('rsort');if([...o.options].some(x=>x.value===v)){rSort=v;o.value=v}}syncTabs();
  const off=new Set(g('drop').split('.').filter(Boolean).map(Number));B.forEach(d=>d.on=!off.has(d.k));
  if(off.size)document.getElementById('fitbox').open=true;
 }
@@ -552,7 +553,7 @@ function smooth(xs,ys,lo,hi){const h=Math.max(2.5,(hi-lo)/7),out=[];
 function syncTabs(){
  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  document.getElementById('ftab').hidden=tab!=='frontier';document.getElementById('fnotes').hidden=tab!=='frontier';document.getElementById('rtab').hidden=tab!=='resid';document.getElementById('xtab').hidden=tab!=='fit';document.getElementById('wtab').hidden=tab!=='fail';document.getElementById('ctab').hidden=tab!=='cost';document.getElementById('mtab').hidden=tab!=='math';document.getElementById('fitbox').hidden=tab==='fail'||tab==='cost'||tab==='math';
- document.querySelectorAll('[data-my]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.my===mY));document.querySelectorAll('[data-mx]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mx===mX));document.querySelectorAll('[data-mg]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mg===mG));document.getElementById('mold').checked=mOld;
+ document.querySelectorAll('[data-my]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.my===mY));document.querySelectorAll('[data-mx]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mx===mX));document.querySelectorAll('[data-mg]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mg===mG));document.getElementById('mold').checked=mOld;document.getElementById('mfit').checked=mFit!=null?mFit:mX==='eci';
  document.querySelectorAll('[data-cm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cm===cM));
  [['rshow',rShow],['ry',rY],['rx',rX],['rcol',rCol]].forEach(([k,v])=>document.querySelectorAll('[data-'+k+']').forEach(b=>b.setAttribute('aria-pressed',b.dataset[k]===v)));
 }
