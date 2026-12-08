@@ -2,6 +2,10 @@
 
 Written for the next Claude session working in this repo. Read this first, then `README.md`.
 
+## Session of 8 Dec 2026
+
+- **FrontierMath Erdős added to the maths tab.** This is Epoch's benchmark of 68 Erdős problems open in Aug 2026. It is not in ECI. Scores: `data/epoch/frontiermath_erdos.csv`, from the 8 Dec zip. `math_open.py` fits the logistic itself, with ECI fixed (parametric bootstrap for intervals): mean 183.2 (179.9–188.7), sd 7.1 (5.2–9.9). The row carries `extra: true` and its own points `p`, and is left out of the maths-benchmark median. Gemini 4 Neon and Hydrogen are newer than the 18 Nov snapshot, so their ECI is hard-coded from the 8 Dec data (`LATE` in `math_open.py`). Drop that once the snapshot is updated.
+
 ## Session of 7 Dec 2026
 
 - **Merge by default** (the user, 8 Dec 2026): after pushing finished work to the session branch, fast-forward `main` to it and push, without asking, and give the live link.
