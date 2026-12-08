@@ -4,6 +4,8 @@ Written for the next Claude session working in this repo. Read this first, then 
 
 ## Session of 7 Dec 2026
 
+- **Merge by default** (the user, 8 Dec 2026): after pushing finished work to the session branch, fast-forward `main` to it and push, without asking, and give the live link.
+
 - **Sixth tab, “Maths and open problems”** (`scripts/math_tab.js`; `scripts/open_problems_data.py BINDER_HTML ERDOS_REPO ERDOS_WIKI DISCOVERY_REPO` → `data/open_problems.json`; `scripts/math_open.py [--boot 500]` → `data/math_open.json`, about 2 minutes, needs scipy). The user wanted the variance of difficulty of open maths problems relative to benchmarks. Result: about the same as a typical maths benchmark (sd 9–12 ECI points against a median of 9.7), mean 175–186; see the README for the table and caveats.
 - The sources are not in the repo: Binder's page is https://defensesindepth.bio/quantifying-the-mathocalypse/interactive/ (save the HTML); the others are public git repos (`teorth/erdosproblems`, its `.wiki.git`, `tecunningham/ai-discovery-data`).
 - Not done: the IMO (not an ECI benchmark; MathArena's IMO 2025 has only five public models, all within 3 ECI points, so no slope can be fitted); attribution of Erdős resolutions after the wiki froze on 30 Jun 2026; using the ECI of the named model behind each resolution instead of the frontier on the date; a model of attempts (which problems were tried, and with how much compute), which is the main thing the estimate lacks.
