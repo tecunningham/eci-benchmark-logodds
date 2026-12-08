@@ -6,7 +6,9 @@ let mY='linear',mX='eci',mG='both',mOld=false,mFit=null,mHi='';   // mFit: fitte
 const M_OLD=['FrontierMath-2025-02-28-Private','FrontierMath-Tier-4-2025-07-01-Private'];   // replaced by the v2 sets in June 2026; no model scored on them since April 2026. Hidden on the first chart unless asked for
 const M_SHOW=['binder','fm_open','erdos'];   // collections drawn on the first chart (the rest are in the range chart and the table)
 const mSig=z=>1/(1+Math.exp(-z)),mLogit=p=>Math.log(p/(1-p)),mEsc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-const mShort=n=>n.replace('FrontierMath-','FrontierMath ').replace('-Private','').replace('-v2',' v2').replace('Tiers-1-3','Tiers 1–3').replace('Tier-4','Tier 4').replace('-2025-02-28',' (Feb 2025)').replace('-2025-07-01',' (Jul 2025)').replace(' 2024-2025','');
+const mShort=n=>n.replace('FrontierMath-','FrontierMath ').replace('-Private','').replace('-v2',' v2').replace('Tiers-1-3','Tiers 1–3').replace('Tier-4','Tier 4').replace('-2025-02-28',' (Feb 2025)').replace('-2025-07-01',' (Jul 2025)').replace(' 2024-2025','').replace('Erdos','Erdős');
+// a benchmark's scores as [{m: model row, s: score}]: from RAW, or carried in the row itself for FrontierMath Erdős, which is not in ECI
+const mPts=(b,raw)=>b.p?b.p.map(p=>({m:[p[0]+(p[4]?' (ECI from the 8 Dec data)':''),null,p[1],p[2]],s:p[3]})):(raw.get(b.name)||{p:[]}).p.map(p=>({m:RAW.models[p[0]],s:p[1]}));
 function buildMath(){
  const el=id=>document.getElementById(id);
  document.getElementById('lede').textContent='';
@@ -33,17 +35,17 @@ function buildMath(){
   return{x,y,fx,fy}};
  const first=(X,Y,p)=>{const k=Y.findIndex(v=>v>=p);return k<0?X.length-1:k};
  // one colour per set: benchmarks run teal to violet from the easiest to the hardest, open problems are warm and carry a marker shape each
- const RB=dark?['#2bb5b5','#2aa3d6','#3d92ee','#4f86f0','#6f7bf0','#8a6fe6','#a064d6','#b85cc4']:['#0f9494','#0f86b8','#1877d6','#1d64f2','#3d50dd','#5a3fcf','#7733bd','#9128a6'];
+ const RB=dark?['#2bb5b5','#2aa3d6','#3d92ee','#4f86f0','#6f7bf0','#8a6fe6','#a064d6','#b85cc4','#d45a96']:['#0f9494','#0f86b8','#1877d6','#1d64f2','#3d50dd','#5a3fcf','#7733bd','#9128a6','#b0206e'];
  const RO=dark?['#e8713a','#d9a520','#c98a5a']:['#d9480f','#b07d00','#8f4a1c'],SYM=['circle','square','diamond'];
  const dim=n=>mHi&&mHi!==n,op=(n,v)=>dim(n)?0.1:v,chips=[];
  const tr=[],ann=[],lab=(x,y,text,right,col,n)=>ann.push({x,y,xref:'x',yref:'y',text:(mHi===n?'<b>':'')+text+(mHi===n?'</b>':''),showarrow:true,ax:right?-22:24,ay:right?-12:12,arrowhead:0,arrowwidth:1.5,arrowcolor:col,standoff:1,xanchor:right?'right':'left',opacity:dim(n)?0.25:1,font:{size:11,color:ink},bgcolor:css('--labelbg'),borderpad:1,captureevents:true,name:n});
- if(mG!=='open')Bm.forEach((b,i)=>{if(!mOld&&M_OLD.includes(b.name))return;const col=RB[Math.min(i,RB.length-1)],nm=mShort(b.name);chips.push([nm,col,0]);const pts=(raw.get(b.name)||{p:[]}).p.map(p=>({m:RAW.models[p[0]],s:p[1]})).filter(o=>o.m[3]!=null&&(!isD||o.m[2]>=D0)),xo=o=>isD?o.m[2]:o.m[3];
+ if(mG!=='open')Bm.forEach((b,i)=>{if(!mOld&&M_OLD.includes(b.name))return;const col=RB[Math.min(i,RB.length-1)],nm=mShort(b.name);chips.push([nm,col,0]);const pts=mPts(b,raw).filter(o=>o.m[3]!=null&&(!isD||o.m[2]>=D0)),xo=o=>isD?o.m[2]:o.m[3];
   tr.push({x:pts.map(xo),y:pts.map(o=>ty(o.s)),type:'scatter',mode:'markers',marker:{size:4.5,color:col,opacity:mHi===nm?0.55:dim(nm)?0.04:0.16},
    customdata:pts.map(o=>[mEsc(o.m[0]),pc(o.s),mShort(b.name),o.m[2],f1(o.m[3])]),hovertemplate:'<b>%{customdata[0]}</b><br>%{customdata[2]}: %{customdata[1]}<br>released %{customdata[3]}, ECI %{customdata[4]}<extra></extra>'});
   const f=fitXY(b.a,b.d);
   if(!isD&&fitOn)tr.push({x:f.x,y:f.y,type:'scatter',mode:'lines',line:{color:col,width:1},opacity:op(nm,0.6),hoverinfo:'skip'});
   // best score so far by any one model, in order of ECI or of release date
-  const all=(raw.get(b.name)||{p:[]}).p.map(p=>({m:RAW.models[p[0]],s:p[1]})).filter(o=>o.m[3]!=null).sort((u,v)=>xo(u)<xo(v)?-1:xo(u)>xo(v)?1:u.s-v.s);
+  const all=mPts(b,raw).filter(o=>o.m[3]!=null).sort((u,v)=>xo(u)<xo(v)?-1:xo(u)>xo(v)?1:u.s-v.s);
   let best=-1;const st=[];all.forEach(o=>{if(o.s>best){best=o.s;if(st.length&&xo(st[st.length-1])===xo(o))st.pop();st.push(o)}});
   if(isD)while(st.length>1&&st[1].m[2]<=D0)st.shift();
   const sx=st.map(o=>isD&&o.m[2]<D0?D0:xo(o)),sy=st.map(o=>o.s),cd=st.map(o=>[mEsc(o.m[0]),pc(o.s),mShort(b.name),o.m[2],f1(o.m[3])]);
@@ -75,7 +77,7 @@ function buildMath(){
  el('mh1').textContent=isD?'Share solved over calendar time':'Share solved against ECI';
  const chip=([n,c,o])=>'<button type="button" data-mhi="'+mEsc(n).replace(/"/g,'&quot;')+'" aria-pressed="'+(mHi===n)+'" style="font:inherit;font-size:12.5px;cursor:pointer;border:1px solid '+(mHi===n?c:line)+';border-radius:12px;padding:1px 9px 1px 7px;background:'+css('--panel')+';color:'+ink+';opacity:'+(dim(n)?0.5:1)+(mHi===n?';font-weight:600':'')+'"><i style="border-top:3px solid '+c+';width:14px;margin-right:5px"></i>'+mEsc(n)+'</button>';
  const grpKey=(o,title,what)=>chips.some(c=>c[2]===o)?'<span style="flex-basis:100%"><b style="color:'+ink+'">'+title+'</b> '+what+'</span>'+chips.filter(c=>c[2]===o).map(chip).join('')+'<span style="flex-basis:100%;height:2px"></span>':'';
- el('mkey').innerHTML=grpKey(0,'Benchmarks.','Thick step: best score so far by any one model'+(isD?', by release date':', in order of ECI')+'. Dots: each model’s score.'+(isD||!fitOn?'':' Thin line: Epoch’s fitted curve.')+' A step stops, with a bar, at the last model scored: GSM8K has no scores after Nov 2024, MATH level 5 after Oct 2025'+(mOld?', and the two older FrontierMath sets after Apr 2026, when the v2 sets replaced them.':'. The two FrontierMath sets replaced by v2 are hidden.'))
+ el('mkey').innerHTML=grpKey(0,'Benchmarks.','Thick step: best score so far by any one model'+(isD?', by release date':', in order of ECI')+'. Dots: each model’s score.'+(isD||!fitOn?'':' Thin line: Epoch’s fitted curve (for FrontierMath Erdős, which is not in ECI, fitted here).')+' A step stops, with a bar, at the last model scored: GSM8K has no scores after Nov 2024, MATH level 5 after Oct 2025'+(mOld?', and the two older FrontierMath sets after Apr 2026, when the v2 sets replaced them.':'. The two FrontierMath sets replaced by v2 are hidden.'))
   +grpKey(1,'Real-world open problems.','Thick step: share resolved so far by at least one AI'+(isD?'':', against the public frontier’s ECI at the time')+'.'+(!fitOn?'':' Dashed: the curve fitted to them'+(isD?', at the frontier’s ECI on each date (dotted: if the frontier keeps rising '+MO.pace.toFixed(0)+' points a year).':' (an extrapolation above the frontier).')))
   +'<span>Click a name, here or on the chart, to highlight it; click again to clear.</span>';
  el('mkey').querySelectorAll('[data-mhi]').forEach(b=>b.onclick=()=>{mHi=mHi===b.dataset.mhi?'':b.dataset.mhi;buildMath()});
@@ -83,7 +85,7 @@ function buildMath(){
 
  // ---------- chart 2: where the difficulty sits ----------
  const Q9=Math.log(9),Q3=Math.log(3);
- const rows=[...Bm.map(b=>({k:'b',name:mShort(b.name),mean:b.d,a:b.a,sd:b.sd,sub:b.n+' models scored'})),
+ const rows=[...Bm.map(b=>({k:'b',name:mShort(b.name),mean:b.d,a:b.a,sd:b.sd,sub:b.extra?'not in ECI: curve fitted here to '+b.n+' models; best '+pc(b.best)+' of '+b.items:b.n+' models scored',ci:b.mean_ci})),
   ...Op.slice().sort((a,b)=>a.mean-b.mean).map(c=>({k:'o',name:c.name,mean:c.d,a:c.a,sd:c.sd,sub:c.solved+' of '+c.n+' resolved by AI',ci:c.mean_ci})),
   ...Sh.filter(h=>h.n>=4).map(h=>({k:'s',name:h.name,mean:h.mean,bound:h.bound,sub:h.solved+' of '+h.n+' resolved by AI by '+h.end}))];
  const yl=r=>narrow?r.name.replace('Named open problems (Binder)','Binder').replace(' by mentions','').replace(' (Epoch)','').replace(' (computational geometry)','').replace('FrontierMath Open Problems','FM Open Problems').replace(' (undercounted)','').replace(', to 30 Jun 2026','').replace(', checked results only',', checked'):r.name,ys=rows.map(yl),t2=[];
@@ -121,7 +123,7 @@ function buildMath(){
   +'<th>Spread if fitted early<sup>1</sup></th><th>Spread: normal curve</th><th>Spread: long upper tail<sup>2</sup></th><th>Spread: AI 3 months ahead<sup>3</sup></th><th>6 months ahead</th></tr></thead><tbody>';
  const grp=t=>'<tr><td colspan="13" style="text-align:left;font-weight:600;padding-top:12px">'+t+'</td></tr>';
  h+=grp('Benchmarks');
- Bm.forEach(b=>{h+='<tr>'+sw(CB)+'<td>'+mEsc(mShort(b.name))+'</td><td>—</td><td>'+pc(b.best)+'</td><td>'+f1(b.d)+'</td><td>'+f1(b.sd)+'</td><td>'+(b.sd/ms).toFixed(2)+'</td><td>'+yrs(b.sd)+'</td><td>'+(b.early?f1(b.early.sd)+' <span style="color:'+mut+'">(all data: '+f1(b.refit.sd)+')</span>':'—')+'</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>'});
+ Bm.forEach(b=>{h+='<tr'+(b.extra?' title="Not in ECI. Logistic fitted here to the scores of '+b.n+' models, with capability fixed at their published ECI; intervals from '+b.boot+' parametric bootstrap draws."':'')+'>'+sw(CB)+'<td>'+mEsc(mShort(b.name))+(b.extra?' <span style="color:'+mut+'">(not in ECI)</span>':'')+'</td><td>'+(b.items||'—')+'</td><td>'+pc(b.best)+'</td><td>'+f1(b.d)+iv(b.mean_ci)+'</td><td>'+f1(b.sd)+iv(b.sd_ci)+'</td><td>'+(b.sd/ms).toFixed(2)+'</td><td>'+yrs(b.sd)+'</td><td>'+(b.early?f1(b.early.sd)+' <span style="color:'+mut+'">(all data: '+f1(b.refit.sd)+')</span>':'—')+'</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>'});
  h+=grp('Real-world open problems');
  Op.forEach(c=>{h+='<tr title="'+mEsc(c.note).replace(/"/g,'&quot;')+'">'+sw(CO)+'<td>'+mEsc(c.name)+'</td><td>'+c.n+'</td><td>'+pc(c.solved/c.n)+' ('+c.solved+') by '+c.end+'</td><td>'+f1(c.mean)+iv(c.mean_ci)+'</td><td>'+f1(c.sd)+iv(c.sd_ci)+'</td><td>'+(c.sd/ms).toFixed(2)+'</td><td>'+yrs(c.sd)+'</td><td>—</td><td>'+f1(c.fam.normal.sd)+'</td><td>'+f1(c.fam.loglog.sd)+'</td><td>'+f1(c.lead['3'].sd)+'</td><td>'+f1(c.lead['6'].sd)+'</td></tr>'});
  h+=grp('Short lists of open problems (slope borrowed, mean only)');
@@ -129,13 +131,14 @@ function buildMath(){
  el('mtable').innerHTML=h+'</tbody>';
 
  // ---------- summary and notes ----------
- const by=k=>Op.find(c=>c.key===k),bi=by('binder'),er=by('erdos'),fm=by('fm_open'),lo=Math.min(...Bm.map(b=>b.sd)),hi=Math.max(...Bm.map(b=>b.sd));
- const bLo=Bm.find(b=>b.sd===lo),bHi=Bm.find(b=>b.sd===hi),rr=c=>(c.sd/ms).toFixed(1)+'× ('+(c.sd_ci[0]/ms).toFixed(1)+'–'+(c.sd_ci[1]/ms).toFixed(1)+')';
+ const by=k=>Op.find(c=>c.key===k),bi=by('binder'),er=by('erdos'),fm=by('fm_open'),BmE=Bm.filter(b=>!b.extra),fe=Bm.find(b=>b.extra),lo=Math.min(...BmE.map(b=>b.sd)),hi=Math.max(...BmE.map(b=>b.sd));
+ const bLo=BmE.find(b=>b.sd===lo),bHi=BmE.find(b=>b.sd===hi),rr=c=>(c.sd/ms).toFixed(1)+'× ('+(c.sd_ci[0]/ms).toFixed(1)+'–'+(c.sd_ci[1]/ms).toFixed(1)+')';
  el('msum').innerHTML='On the ECI scale, open maths problems look <b>about as spread out in difficulty as a typical maths benchmark</b>, and centred a little above today’s frontier. '
   +'The fitted spread (standard deviation) is '+f1(bi.sd)+' ECI points for '+bi.n+' named open problems from Damon Binder’s list, '+f1(er.sd)+' for '+er.n+' Erdős problems and '+f1(fm.sd)+' for Epoch’s '+fm.n+' FrontierMath Open Problems, '
-  +'against a median of '+f1(ms)+' across the '+Bm.length+' maths benchmarks in ECI (from '+f1(lo)+' for '+mShort(bLo.name)+' to '+f1(hi)+' for '+mShort(bHi.name)+'). As ratios to that median: '+rr(bi)+', '+rr(er)+' and '+rr(fm)+', with 90% intervals. '
+  +'against a median of '+f1(ms)+' across the '+BmE.length+' maths benchmarks in ECI (from '+f1(lo)+' for '+mShort(bLo.name)+' to '+f1(hi)+' for '+mShort(bHi.name)+'). As ratios to that median: '+rr(bi)+', '+rr(er)+' and '+rr(fm)+', with 90% intervals. '
   +'Mean difficulty comes out at ECI '+f1(er.mean)+' to '+f1(bi.mean)+', where the frontier is '+f1(top)+'. These numbers rest on the bottom '+pc(Math.max(bi.solved/bi.n,er.solved/er.n))+' of each list, the part resolved so far, and on strong assumptions set out below the table; other reasonable choices move the spread between about '
-  +f1(Math.min(...[bi,er,fm].flatMap(c=>[c.lead['3'].sd,c.lead['6'].sd,c.fam.normal.sd])))+' and '+f1(Math.max(...[bi,er,fm].flatMap(c=>[c.fam.loglog.sd,c.lead['3'].sd,c.lead['6'].sd])))+' points.';
+  +f1(Math.min(...[bi,er,fm].flatMap(c=>[c.lead['3'].sd,c.lead['6'].sd,c.fam.normal.sd])))+' and '+f1(Math.max(...[bi,er,fm].flatMap(c=>[c.fam.loglog.sd,c.lead['3'].sd,c.lead['6'].sd])))+' points.'
+  +(fe?' <b>Epoch’s FrontierMath Erdős</b>, '+fe.items+' Erdős problems still open in August 2026 and scored like a benchmark (best so far '+pc(fe.best)+'), is not part of ECI; a logistic fitted here to its '+fe.n+' scored models puts its mean at ECI '+f1(fe.d)+' ('+f1(fe.mean_ci[0])+'–'+f1(fe.mean_ci[1])+') with a spread of '+f1(fe.sd)+' ('+f1(fe.sd_ci[0])+'–'+f1(fe.sd_ci[1])+'), within the range of the open-problem lists above but resting on at most '+Math.round(fe.best*fe.items)+' problems solved by any one model.':'');
  const E=S.early_ratio_all;
  el('mnotes').innerHTML='<p><b>How to read it.</b> ECI gives each benchmark the curve score = sigmoid(slope × (ECI − difficulty)). If an item is solved once a model’s ECI passes the item’s own difficulty, that curve is the cumulative distribution of item difficulty within the benchmark: a logistic with mean equal to Epoch’s difficulty and standard deviation π ÷ (√3 × slope). A steep benchmark has items of similar difficulty; a shallow one, such as GSM8K, spans a wide range. '
   +'If single items are themselves solved only with some probability, the true spread of item difficulty is smaller than this, for benchmarks and open problems alike.</p>'
@@ -151,6 +154,7 @@ function buildMath(){
   +'<p><b>Sources.</b> Named open problems: Damon Binder, <a href="https://defensesindepth.bio/quantifying-the-mathocalypse/">Quantifying the mathocalypse</a> (2 Dec 2026), 970 problems ranked by mentions in zbMATH, of which 634 were open at the start of 2026 and not later resolved by people alone; the Millennium, Smale, Hilbert and Landau lists are subsets of it. '
   +'Erdős problems: Terence Tao’s <a href="https://github.com/teorth/erdosproblems">database</a> and its wiki of AI contributions (full solutions by AI, or by people with AI; frozen 30 Jun 2026; problems found already solved in the literature are left out). The site stopped tracking solved problems in October 2026, so the row to December undercounts. '
   +'FrontierMath Open Problems, Ben Green’s 100 problems, The Open Problems Project, Thurston’s questions and the top 10 Erdős problems: <a href="https://github.com/tecunningham/ai-discovery-data">ai-discovery-data</a>, with statuses read in August and September 2026 (Green’s list as of its December 2025 revision; the top 10 brought up to December from the other two sources). '
+  +'FrontierMath Erdős: Epoch’s <a href="https://epoch.ai/latest/announcing-frontiermath-erdos">benchmark</a> of 68 Erdős problems open as of August 2026, chosen by Thomas Bloom and checked in Lean, from Epoch’s data download of 8 Dec 2026; two of its models (Gemini 4 Neon and Hydrogen) are newer than this page’s 18 Nov ECI snapshot and use their ECI from the 8 Dec data. '
   +'Benchmarks: Epoch’s published difficulty and slope. The International Mathematical Olympiad is not an ECI benchmark; OTIS Mock AIME (competition problems) and ProofBench (proofs) are the nearest. Hover a row of the table for what its collection counts. Built by <code>scripts/open_problems_data.py</code> and <code>scripts/math_open.py</code>.</p>';
 }
 document.querySelectorAll('[data-my]').forEach(b=>b.onclick=()=>{mY=b.dataset.my;syncTabs();build();saveHash()});

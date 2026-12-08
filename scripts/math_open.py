@@ -218,6 +218,38 @@ for j, b in enumerate(RAW["b"]):
             row["early"] = {**describe(d2, a2), "n": len(ep), "cut": cut, "best": round(max(s for _, s in ep), 3)}
     bench.append(row)
 
+# ---------- FrontierMath Erdős: Epoch's benchmark of 68 Erdős problems open in Aug 2026, not part of ECI ----------
+# Scores from data/epoch/frontiermath_erdos.csv (Epoch's benchmark_data.zip, downloaded 8 Dec 2026). Epoch fits no curve for it,
+# so the logistic is fitted here with capability fixed at published ECI (Bernoulli likelihood, as for the refits above), and the
+# interval comes from a parametric bootstrap: each model's count of the 68 redrawn from the fitted curve, then refitted.
+import csv
+FME_N = 68
+v2name = {r["model_version"]: r["Model"] for r in csv.DictReader(open(ROOT / "data" / "epoch" / "processed_data_for_eci.csv"))}
+LATE = {"gemini-4-neon": ("Gemini 4 Neon", "2026-11-18", 171.58), "gemini-4-hydrogen": ("Gemini 4 Hydrogen", "2026-11-12", 166.29)}   # not in the 18 Nov snapshot; ECI from the 8 Dec download
+fme_pts = []
+for r in csv.DictReader(open(ROOT / "data" / "epoch" / "frontiermath_erdos.csv")):
+    v = r["Model version"]; base = v.rsplit("_", 1)[0]; s = float(r["mean_score"])
+    nm = v2name.get(v) or v2name.get(base)
+    if nm and eci.get(nm) is not None:
+        fme_pts.append([nm, rel[nm], eci[nm], round(s, 4), 0])
+    elif base in LATE:
+        nm, d0, e0 = LATE[base]
+        fme_pts.append([nm, d0, e0, round(s, 4), 1])
+    else:
+        print("FrontierMath Erdos: no ECI for", v)
+fx = np.array([p[2] for p in fme_pts]); fy = np.array([p[3] for p in fme_pts])
+d1, a1 = logistic_fit(fx, fy)
+rng = np.random.default_rng(7); bd, bs = [], []
+for _ in range(NBOOT):
+    yb = rng.binomial(FME_N, expit(a1 * (fx - d1))) / FME_N
+    if yb.max() == 0:
+        continue
+    db, ab = logistic_fit(fx, yb); bd.append(db); bs.append(SD / ab)
+q = lambda v: [round(float(np.quantile(v, .05)), 1), round(float(np.quantile(v, .95)), 1)]
+bench.append({"name": "FrontierMath-Erdos", "area": "Math", "rel": "2026-09-03", "n": len(fme_pts), "d": round(d1, 2), "a": round(a1, 4), "mean": round(d1, 2),
+              "sd": round(SD / a1, 2), "best": round(float(fy.max()), 4), "items": FME_N, "extra": True, "mean_ci": q(bd), "sd_ci": q(bs), "boot": len(bd),
+              "p": sorted(fme_pts, key=lambda p: p[1])})
+
 # ---------- the open-problem collections ----------
 B, E = OP["binder"], OP["erdos"]
 bend, wend = B["end"], E["wiki_end"]
@@ -263,14 +295,14 @@ for k, nm, rows, end, src in short:
                "ref": ref["key"],
                "expected": round(float(expit(A0 * (gend - ref["d"]))) * len(rows), 1)})
 
-math_b = [b for b in bench if b["area"] == "Math"]
+math_b = [b for b in bench if b["area"] == "Math" and not b.get("extra")]
 med = lambda v: float(np.median(v))
 ratios = [b["early"]["sd"] / b["refit"]["sd"] for b in bench if "early" in b]
 ratios_m = [b["early"]["sd"] / b["refit"]["sd"] for b in math_b if "early" in b]
 out = {"snapshot": RAW["snapshot"], "pace": round(PACE, 2), "early_cut": EARLY,
        "frontier": [[datetime.date.fromordinal(d).isoformat(), round(e, 2)] for d, e in FR],
        "bench": bench, "open": C, "short": SH,
-       "summary": {"sd_math_median": round(med([b["sd"] for b in math_b]), 2), "sd_all_median": round(med([b["sd"] for b in bench]), 2),
+       "summary": {"sd_math_median": round(med([b["sd"] for b in math_b]), 2), "sd_all_median": round(med([b["sd"] for b in bench if not b.get("extra")]), 2),
                    "early_ratio_all": {"n": len(ratios), "median": round(med(ratios), 3), "q25": round(float(np.quantile(ratios, .25)), 3), "q75": round(float(np.quantile(ratios, .75)), 3)},
                    "early_ratio_math": {"n": len(ratios_m), "median": round(med(ratios_m), 3) if ratios_m else None}}}
 (ROOT / "data" / "math_open.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
@@ -280,6 +312,8 @@ print("\n%-44s %5s %6s %6s %6s  %s" % ("maths benchmark", "n", "diff", "slope", 
 for b in sorted(math_b, key=lambda b: b["d"]):
     e = b.get("early")
     print("%-44s %5d %6.1f %6.3f %6.1f  %s | %.1f" % (b["name"], b["n"], b["d"], b["a"], b["sd"], ("%.1f (%d, %.0f%%)" % (e["sd"], e["n"], 100 * e["best"])) if e else "-", b["refit"]["sd"]))
+fe = bench[-1]
+print("FrontierMath Erdos (not in ECI, fitted here): %d models, best %.1f%%, difficulty %.1f %s, sd %.1f %s" % (fe["n"], 100 * fe["best"], fe["d"], fe["mean_ci"], fe["sd"], fe["sd_ci"]))
 print("median sd: maths %.1f, all benchmarks %.1f" % (out["summary"]["sd_math_median"], out["summary"]["sd_all_median"]))
 print("early/all sd ratio:", out["summary"]["early_ratio_all"], "maths:", out["summary"]["early_ratio_math"])
 print("\n%-62s %4s %4s %6s %14s %6s %12s  %s" % ("open problems", "n", "res", "mean", "90%", "sd", "90%", "sd: normal, loglog | lead 3m, 6m"))
