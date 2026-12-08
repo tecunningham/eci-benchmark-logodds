@@ -2,7 +2,7 @@
 // Data: data/math_open.json (MO), built by scripts/math_open.py. A benchmark's logistic in ECI is read as the cumulative
 // distribution of its items' difficulty; for a list of open problems the same curve is fitted to the dates AIs resolved them.
 // Spliced into scripts/page_template.html by build_page.py.
-let mY='linear';
+let mY='linear',mX='eci',mG='both',mHi='';   // mHi: the one set highlighted on the first chart (click its name)
 const M_SHOW=['binder','fm_open','erdos'];   // collections drawn on the first chart (the rest are in the range chart and the table)
 const mSig=z=>1/(1+Math.exp(-z)),mLogit=p=>Math.log(p/(1-p)),mEsc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const mShort=n=>n.replace('FrontierMath-','FrontierMath ').replace('-Private','').replace('-v2',' v2').replace('Tiers-1-3','Tiers 1–3').replace('Tier-4','Tier 4').replace('-2025-02-28',' (Feb 2025)').replace('-2025-07-01',' (Jul 2025)').replace(' 2024-2025','');
@@ -21,32 +21,60 @@ function buildMath(){
  // frontier ECI on a date (step), and the date the frontier reached an ECI
  const eciAt=d=>{let v=null;fr.forEach(r=>{if(r[0]<=d)v=r[1]});return v};
 
- // ---------- chart 1: share solved against ECI ----------
- const X0=85,X1=224,ty=p=>mY==='logodds'?mLogit(Math.min(0.995,Math.max(0.005,p))):p;
- const xs=[];for(let x=X0;x<=X1;x+=0.5)xs.push(x);
- const tr=[],ann=[];
- Bm.forEach((b,i)=>{const pts=(raw.get(b.name)||{p:[]}).p.filter(p=>RAW.models[p[0]][3]!=null);
-  tr.push({x:pts.map(p=>RAW.models[p[0]][3]),y:pts.map(p=>ty(p[1])),type:'scatter',mode:'markers',marker:{size:5,color:CB,opacity:0.22},
-   customdata:pts.map(p=>[mEsc(RAW.models[p[0]][0]),pc(p[1]),mShort(b.name)]),hovertemplate:'<b>%{customdata[0]}</b><br>%{customdata[2]}: %{customdata[1]}<br>ECI %{x:.1f}<extra></extra>'});
-  tr.push({x:xs,y:xs.map(x=>ty(mSig(b.a*(x-b.d)))),type:'scatter',mode:'lines',line:{color:CB,width:1.6},hoverinfo:'skip'});
-  // direct label on the curve, at a height that steps down from the easiest benchmark to the hardest
-  const p=narrow?null:Math.max(0.12,0.93-i*0.115);
-  if(p)ann.push({x:b.d+mLogit(p)/b.a,y:ty(p),xref:'x',yref:'y',text:mShort(b.name),showarrow:false,xanchor:'right',xshift:-5,font:{size:11,color:ink},bgcolor:css('--labelbg'),borderpad:1})});
- Op.filter(c=>M_SHOW.includes(c.key)).forEach((c,i)=>{
-  tr.push({x:xs,y:xs.map(x=>ty(mSig(c.a*(x-c.d)))),type:'scatter',mode:'lines',line:{color:CO,width:1.6,dash:'dash'},hoverinfo:'skip'});
-  tr.push({x:c.pts.map(p=>p[0]),y:c.pts.map(p=>ty(p[1])),type:'scatter',mode:'lines+markers',line:{color:CO,width:2,shape:'hv'},marker:{size:8,color:CO,line:{color:bg,width:1.5}},
-   customdata:c.pts.map(p=>[mEsc(c.name),pc(p[1]),Math.round(p[1]*c.n),c.n,p[2]]),hovertemplate:'<b>%{customdata[0]}</b><br>%{customdata[1]} resolved by AI (%{customdata[2]} of %{customdata[3]}) by %{customdata[4]}<br>public frontier then: ECI %{x:.1f}<extra></extra>'});
-  const p=narrow?null:[0.62,0.86,0.74][i%3];
-  if(p)ann.push({x:c.d+mLogit(p)/c.a,y:ty(p),xref:'x',yref:'y',text:c.name.replace(/,? (all|to) .*$/,'').replace(' (Epoch)',''),showarrow:false,xanchor:'left',xshift:6,font:{size:11,color:ink},bgcolor:css('--labelbg'),borderpad:1})});
+ // ---------- chart 1: share solved, against ECI or against calendar time ----------
+ // Thick steps: the most solved so far by any one model (benchmarks) or by any AI (open problems). Thin lines: the fitted curves.
+ const isD=mX==='date',X0=85,X1=224,D0=RAW.start,D1='2028-01-01',ty=p=>mY==='logodds'?mLogit(Math.min(0.995,Math.max(0.005,p))):p;
+ const iso=t=>new Date(t).toISOString().slice(0,10),snapT=+new Date(MO.snapshot);
+ // the fitted curve as x,y arrays: against ECI directly; against time, at the public frontier's ECI on each date (a step), and past the data at MO.pace points a year
+ const fitXY=(a,d)=>{if(!isD){const x=[];for(let v=X0;v<=X1;v+=0.5)x.push(v);return{x,y:x.map(v=>ty(mSig(a*(v-d)))),fx:[],fy:[]}}
+  const x=[],y=[];fr.forEach((r,k)=>{if(r[0]<D0&&fr[k+1]&&fr[k+1][0]<=D0)return;const v=ty(mSig(a*(r[1]-d)));x.push(r[0]<D0?D0:r[0]);y.push(v);x.push(fr[k+1]?fr[k+1][0]:MO.snapshot);y.push(v)});
+  const fx=[],fy=[];for(let t=snapT;t<=+new Date(D1);t+=14*DAY){fx.push(iso(t));fy.push(ty(mSig(a*(top+MO.pace*(t-snapT)/(365.25*DAY)-d))))}
+  return{x,y,fx,fy}};
+ const first=(X,Y,p)=>{const k=Y.findIndex(v=>v>=p);return k<0?X.length-1:k};
+ // one colour per set: benchmarks run teal to violet from the easiest to the hardest, open problems are warm and carry a marker shape each
+ const RB=dark?['#2bb5b5','#2aa3d6','#3d92ee','#4f86f0','#6f7bf0','#8a6fe6','#a064d6','#b85cc4']:['#0f9494','#0f86b8','#1877d6','#1d64f2','#3d50dd','#5a3fcf','#7733bd','#9128a6'];
+ const RO=dark?['#e8713a','#d9a520','#c98a5a']:['#d9480f','#b07d00','#8f4a1c'],SYM=['circle','square','diamond'];
+ const dim=n=>mHi&&mHi!==n,op=(n,v)=>dim(n)?0.1:v,chips=[];
+ const tr=[],ann=[],lab=(x,y,text,right,col,n)=>ann.push({x,y,xref:'x',yref:'y',text:(mHi===n?'<b>':'')+text+(mHi===n?'</b>':''),showarrow:true,ax:right?-22:24,ay:right?-12:12,arrowhead:0,arrowwidth:1.5,arrowcolor:col,standoff:1,xanchor:right?'right':'left',opacity:dim(n)?0.25:1,font:{size:11,color:ink},bgcolor:css('--labelbg'),borderpad:1,captureevents:true,name:n});
+ if(mG!=='open')Bm.forEach((b,i)=>{const col=RB[Math.min(i,RB.length-1)],nm=mShort(b.name);chips.push([nm,col,0]);const pts=(raw.get(b.name)||{p:[]}).p.map(p=>({m:RAW.models[p[0]],s:p[1]})).filter(o=>o.m[3]!=null&&(!isD||o.m[2]>=D0)),xo=o=>isD?o.m[2]:o.m[3];
+  tr.push({x:pts.map(xo),y:pts.map(o=>ty(o.s)),type:'scatter',mode:'markers',marker:{size:4.5,color:col,opacity:mHi===nm?0.55:dim(nm)?0.04:0.16},
+   customdata:pts.map(o=>[mEsc(o.m[0]),pc(o.s),mShort(b.name),o.m[2],f1(o.m[3])]),hovertemplate:'<b>%{customdata[0]}</b><br>%{customdata[2]}: %{customdata[1]}<br>released %{customdata[3]}, ECI %{customdata[4]}<extra></extra>'});
+  const f=fitXY(b.a,b.d);
+  if(!isD)tr.push({x:f.x,y:f.y,type:'scatter',mode:'lines',line:{color:col,width:1},opacity:op(nm,0.6),hoverinfo:'skip'});
+  // best score so far by any one model, in order of ECI or of release date
+  const all=(raw.get(b.name)||{p:[]}).p.map(p=>({m:RAW.models[p[0]],s:p[1]})).filter(o=>o.m[3]!=null).sort((u,v)=>xo(u)<xo(v)?-1:xo(u)>xo(v)?1:u.s-v.s);
+  let best=-1;const st=[];all.forEach(o=>{if(o.s>best){best=o.s;if(st.length&&xo(st[st.length-1])===xo(o))st.pop();st.push(o)}});
+  if(isD)while(st.length>1&&st[1].m[2]<=D0)st.shift();
+  const sx=st.map(o=>isD&&o.m[2]<D0?D0:xo(o)),sy=st.map(o=>o.s),cd=st.map(o=>[mEsc(o.m[0]),pc(o.s),mShort(b.name),o.m[2],f1(o.m[3])]);
+  sx.push(isD?MO.snapshot:top);sy.push(best);cd.push(cd[cd.length-1]);
+  tr.push({x:sx,y:sy.map(ty),type:'scatter',mode:'lines',line:{color:col,width:mHi===nm?3.6:2.4,shape:'hv'},opacity:op(nm,1),customdata:cd,
+   hovertemplate:'<b>%{customdata[2]}</b>: best so far %{customdata[1]}<br>set by %{customdata[0]} (released %{customdata[3]}, ECI %{customdata[4]})<extra></extra>'});
+  if(!narrow){const p=Math.max(0.12,0.93-i*0.115),k=first(sx,sy,Math.min(p,best));lab(sx[k],ty(Math.min(p,sy[k])),nm,!(isD&&sx[k]===D0),col,nm)}});
+ if(mG!=='bench')Op.filter(c=>M_SHOW.includes(c.key)).forEach((c,i)=>{const f=fitXY(c.a,c.d),col=RO[i%3],nm=c.name.replace(/,? (all|to) .*$/,'').replace(' (Epoch)','');chips.push([nm,col,1]);
+  tr.push({x:f.x,y:f.y,type:'scatter',mode:'lines',line:{color:col,width:1.4,dash:'dash'},opacity:op(nm,0.9),hoverinfo:'skip'});
+  if(isD)tr.push({x:f.fx,y:f.fy,type:'scatter',mode:'lines',line:{color:col,width:1.4,dash:'dot'},opacity:op(nm,0.9),hoverinfo:'skip'});
+  const P=isD?c.byday.map(r=>[r[0],r[1]/c.n,r[0],r[1]]):c.pts.map(p=>[p[0],p[1],p[2],Math.round(p[1]*c.n)]);
+  const endX=isD?c.end:c.g_end,lastY=P[P.length-1][1],sx=P.map(p=>p[0]).concat([endX]),sy=P.map(p=>p[1]).concat([lastY]);
+  if(isD){sx.unshift(D0);sy.unshift(0);P.unshift([D0,0,D0,0])}
+  const cd=P.concat([P[P.length-1]]).map(p=>[mEsc(c.name),pc(p[1]),p[3],c.n,p[2]]);
+  tr.push({x:sx,y:sy.map(ty),type:'scatter',mode:isD?'lines':'lines+markers',line:{color:col,width:mHi===nm?3.8:2.6,shape:'hv'},marker:{size:9,symbol:SYM[i%3],color:col,line:{color:bg,width:1.5}},opacity:op(nm,1),customdata:cd,
+   hovertemplate:'<b>%{customdata[0]}</b><br>%{customdata[1]} resolved by at least one AI (%{customdata[2]} of %{customdata[3]}) by %{customdata[4]}'+(isD?'':'<br>public frontier then: ECI %{x:.1f}')+'<extra></extra>'});
+  if(!narrow)lab(endX,ty(lastY),nm,false,col,nm)});
  const yr=mY==='logodds'?[ty(0.005),ty(0.995)]:[-0.02,1.02],tv=mY==='logodds'?[0.01,0.05,0.2,0.5,0.8,0.95,0.99]:[0,0.25,0.5,0.75,1];
- ann.push({x:top,y:1,xref:'x',yref:'paper',text:'frontier, '+snapMon+' ('+f1(top)+')',showarrow:false,xanchor:'right',yanchor:'bottom',xshift:-3,font:{size:11,color:mut}});
- Plotly.react('mcurve',tr,{paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font,margin:{l:narrow?42:54,r:12,t:22,b:42},height:narrow?380:500,hovermode:'closest',dragmode:narrow?false:'zoom',showlegend:false,annotations:ann,hoverlabel:{font:{family:font.family,size:12}},
-  shapes:[{type:'line',x0:top,x1:top,y0:0,y1:1,yref:'paper',line:{color:mut,width:1,dash:'dot'}}],
-  xaxis:{range:[X0,X1],gridcolor:grid,zeroline:false,tickfont:{color:mut},fixedrange:narrow,title:{text:'ECI',font:{color:mut,size:12}}},
+ const vx=isD?MO.snapshot:top;
+ ann.push({x:vx,y:1,xref:'x',yref:'paper',text:isD?'ECI data to '+snapMon:'frontier, '+snapMon+' ('+f1(top)+')',showarrow:false,xanchor:'right',yanchor:'bottom',xshift:-3,font:{size:11,color:mut}});
+ Plotly.react('mcurve',tr,{paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font,margin:{l:narrow?42:54,r:12,t:22,b:42},height:narrow?380:520,hovermode:'closest',dragmode:narrow?false:'zoom',showlegend:false,annotations:ann,hoverlabel:{font:{family:font.family,size:12}},
+  shapes:[{type:'line',x0:vx,x1:vx,y0:0,y1:1,yref:'paper',line:{color:mut,width:1,dash:'dot'}}],
+  xaxis:isD?{type:'date',range:[D0,D1],gridcolor:grid,zeroline:false,tickfont:{color:mut},fixedrange:narrow}:{range:[X0,X1],gridcolor:grid,zeroline:false,tickfont:{color:mut},fixedrange:narrow,title:{text:'ECI',font:{color:mut,size:12}}},
   yaxis:{range:yr,tickvals:tv.map(ty),ticktext:tv.map(v=>Math.round(100*v)+'%'),gridcolor:grid,zeroline:false,tickfont:{color:mut},fixedrange:narrow,title:narrow?undefined:{text:'Share of items solved',font:{color:mut,size:12}}}},cfg);
- el('mkey').innerHTML='<span><i style="border-top-color:'+CB+'"></i>maths benchmark: Epoch’s fitted curve, with each model’s score</span>'
-  +'<span><i style="border-top-color:'+CO+'"></i>open problems: share resolved by AI so far, against the public frontier’s ECI at the time</span>'
-  +'<span><i style="border-top:2px dashed '+CO+'"></i>the same curve fitted to them (an extrapolation above the frontier)</span>';
+ el('mh1').textContent=isD?'Share solved over calendar time':'Share solved against ECI';
+ const chip=([n,c,o])=>'<button type="button" data-mhi="'+mEsc(n).replace(/"/g,'&quot;')+'" aria-pressed="'+(mHi===n)+'" style="font:inherit;font-size:12.5px;cursor:pointer;border:1px solid '+(mHi===n?c:line)+';border-radius:12px;padding:1px 9px 1px 7px;background:'+css('--panel')+';color:'+ink+';opacity:'+(dim(n)?0.5:1)+(mHi===n?';font-weight:600':'')+'"><i style="border-top:3px solid '+c+';width:14px;margin-right:5px"></i>'+mEsc(n)+'</button>';
+ const grpKey=(o,title,what)=>chips.some(c=>c[2]===o)?'<span style="flex-basis:100%"><b style="color:'+ink+'">'+title+'</b> '+what+'</span>'+chips.filter(c=>c[2]===o).map(chip).join('')+'<span style="flex-basis:100%;height:2px"></span>':'';
+ el('mkey').innerHTML=grpKey(0,'Benchmarks.','Thick step: best score so far by any one model'+(isD?', by release date':', in order of ECI')+'. Dots: each model’s score.'+(isD?'':' Thin line: Epoch’s fitted curve.'))
+  +grpKey(1,'Real-world open problems.','Thick step: share resolved so far by at least one AI'+(isD?'':', against the public frontier’s ECI at the time')+'. Dashed: the curve fitted to them'+(isD?', at the frontier’s ECI on each date (dotted: if the frontier keeps rising '+MO.pace.toFixed(0)+' points a year).':' (an extrapolation above the frontier).'))
+  +'<span>Click a name, here or on the chart, to highlight it; click again to clear.</span>';
+ el('mkey').querySelectorAll('[data-mhi]').forEach(b=>b.onclick=()=>{mHi=mHi===b.dataset.mhi?'':b.dataset.mhi;buildMath()});
+ {const g=el('mcurve');if(g.removeAllListeners)g.removeAllListeners('plotly_clickannotation');g.on('plotly_clickannotation',e=>{const n=e.annotation&&e.annotation.name;if(n){mHi=mHi===n?'':n;buildMath()}})}
 
  // ---------- chart 2: where the difficulty sits ----------
  const Q9=Math.log(9),Q3=Math.log(3);
@@ -71,6 +99,7 @@ function buildMath(){
   a2.push({x:e,y:1,xref:'x',yref:'paper',text:(past?'':'<i>')+(narrow?'’'+String(y).slice(2):'Jan '+y)+(past?'':'</i>'),showarrow:false,yanchor:'bottom',yshift:2,font:{size:11,color:mut}});
   sh2.push({type:'line',x0:e,x1:e,y0:1,y1:1.012,yref:'paper',line:{color:mut,width:1}})}
  let nb=Bm.length,no=Op.length;
+ [[0,'Benchmarks'],[nb,'Real-world open problems: fitted mean and spread'],[nb+no,'Short lists of open problems: mean only']].forEach(([k,t],q)=>a2.push({x:q?0:1,xref:'paper',y:k-0.5,yref:'y',text:'<b>'+t+'</b>',showarrow:false,xanchor:q?'left':'right',xshift:q?6:-4,yanchor:'top',yshift:-2,font:{size:11,color:mut}}));
  [nb,nb+no].forEach(k=>sh2.push({type:'line',x0:0,x1:1,xref:'paper',y0:k-0.5,y1:k-0.5,line:{color:line,width:1}}));
  Plotly.react('mrange',t2,{paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font,margin:{l:narrow?176:340,r:14,t:30,b:42},height:rows.length*25+80,hovermode:'closest',dragmode:false,showlegend:false,annotations:a2,shapes:sh2,hoverlabel:{font:{family:font.family,size:12}},
   xaxis:{range:[55,215],dtick:narrow?40:20,gridcolor:grid,zeroline:false,tickfont:{color:mut},fixedrange:true,title:{text:'ECI at which items are solved',font:{color:mut,size:12}}},
@@ -85,8 +114,12 @@ function buildMath(){
  const sw=c=>'<td><span class="sw" style="border-top-color:'+c+'"></span></td>';
  let h='<thead><tr><th></th><th>Set</th><th>Items</th><th>Best score, or share resolved by AI</th><th>Mean difficulty (ECI)</th><th>Spread of difficulty (sd, ECI points)</th><th>Spread ÷ median maths benchmark</th><th>Years from 10% to 90% at '+MO.pace.toFixed(0)+' points a year</th>'
   +'<th>Spread if fitted early<sup>1</sup></th><th>Spread: normal curve</th><th>Spread: long upper tail<sup>2</sup></th><th>Spread: AI 3 months ahead<sup>3</sup></th><th>6 months ahead</th></tr></thead><tbody>';
+ const grp=t=>'<tr><td colspan="13" style="text-align:left;font-weight:600;padding-top:12px">'+t+'</td></tr>';
+ h+=grp('Benchmarks');
  Bm.forEach(b=>{h+='<tr>'+sw(CB)+'<td>'+mEsc(mShort(b.name))+'</td><td>—</td><td>'+pc(b.best)+'</td><td>'+f1(b.d)+'</td><td>'+f1(b.sd)+'</td><td>'+(b.sd/ms).toFixed(2)+'</td><td>'+yrs(b.sd)+'</td><td>'+(b.early?f1(b.early.sd)+' <span style="color:'+mut+'">(all data: '+f1(b.refit.sd)+')</span>':'—')+'</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>'});
+ h+=grp('Real-world open problems');
  Op.forEach(c=>{h+='<tr title="'+mEsc(c.note).replace(/"/g,'&quot;')+'">'+sw(CO)+'<td>'+mEsc(c.name)+'</td><td>'+c.n+'</td><td>'+pc(c.solved/c.n)+' ('+c.solved+') by '+c.end+'</td><td>'+f1(c.mean)+iv(c.mean_ci)+'</td><td>'+f1(c.sd)+iv(c.sd_ci)+'</td><td>'+(c.sd/ms).toFixed(2)+'</td><td>'+yrs(c.sd)+'</td><td>—</td><td>'+f1(c.fam.normal.sd)+'</td><td>'+f1(c.fam.loglog.sd)+'</td><td>'+f1(c.lead['3'].sd)+'</td><td>'+f1(c.lead['6'].sd)+'</td></tr>'});
+ h+=grp('Short lists of open problems (slope borrowed, mean only)');
  Sh.forEach(c=>{h+='<tr>'+sw(CO)+'<td>'+mEsc(c.name)+'</td><td>'+c.n+'</td><td>'+c.solved+' of '+c.n+' by '+c.end+' <span style="color:'+mut+'">('+c.expected+' expected)<sup>4</sup></span></td><td>'+(c.bound?'above ':'')+f1(c.mean)+'</td><td>borrowed</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>'});
  el('mtable').innerHTML=h+'</tbody>';
 
@@ -101,6 +134,7 @@ function buildMath(){
  const E=S.early_ratio_all;
  el('mnotes').innerHTML='<p><b>How to read it.</b> ECI gives each benchmark the curve score = sigmoid(slope × (ECI − difficulty)). If an item is solved once a model’s ECI passes the item’s own difficulty, that curve is the cumulative distribution of item difficulty within the benchmark: a logistic with mean equal to Epoch’s difficulty and standard deviation π ÷ (√3 × slope). A steep benchmark has items of similar difficulty; a shallow one, such as GSM8K, spans a wide range. '
   +'If single items are themselves solved only with some probability, the true spread of item difficulty is smaller than this, for benchmarks and open problems alike.</p>'
+  +'<p><b>Thick steps.</b> For a benchmark, the best score any one model has reached so far. Epoch publishes no per-item results, so the share of items solved by at least one model, which can only be higher, is not known. For open problems, the share resolved by at least one AI, which is the only thing recorded. Against calendar time, a model is placed at its release date and a resolution at its own date; the thin fitted curves are evaluated at the public frontier’s ECI on each date.</p>'
   +'<p><b>Open problems.</b> A list of open problems has no scores, only the date an AI resolved each problem. On each date the capability at work is taken to be the public frontier’s ECI (the highest published ECI of any model released by then). A problem resolved while the frontier stood at one level has a difficulty between the previous level and that one; a problem still open has a difficulty above the frontier at the end of the data. The same two-parameter logistic is fitted to those intervals by maximum likelihood. '
   +'Intervals are from '+bi.boot+' resamples of the problems, each with every model’s ECI redrawn from its published interval. Short lists have too few resolutions for a spread, so they borrow the slope of a larger collection (Binder’s; the Erdős collection for the prize problems) and only their mean is fitted.</p>'
   +'<p><b>Why the numbers are soft.</b> (a) Only the lower tail is observed. The spread is that of a logistic matched to the first '+pc(bi.solved/bi.n)+' or so; a curve with a long upper tail fits the same data with a larger spread (the “long upper tail” column). '
@@ -115,3 +149,5 @@ function buildMath(){
   +'Benchmarks: Epoch’s published difficulty and slope. The International Mathematical Olympiad is not an ECI benchmark; OTIS Mock AIME (competition problems) and ProofBench (proofs) are the nearest. Hover a row of the table for what its collection counts. Built by <code>scripts/open_problems_data.py</code> and <code>scripts/math_open.py</code>.</p>';
 }
 document.querySelectorAll('[data-my]').forEach(b=>b.onclick=()=>{mY=b.dataset.my;syncTabs();build();saveHash()});
+document.querySelectorAll('[data-mx]').forEach(b=>b.onclick=()=>{mX=b.dataset.mx;syncTabs();build();saveHash()});
+document.querySelectorAll('[data-mg]').forEach(b=>b.onclick=()=>{mG=b.dataset.mg;syncTabs();build();saveHash()});

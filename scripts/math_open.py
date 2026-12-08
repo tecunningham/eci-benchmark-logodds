@@ -137,6 +137,11 @@ def collection(key, name, rows, end, note, lead_days=(0, 91, 182)):
         last = max(s for s in res if abs(at(FR, day(s)) - k) < 1e-5)     # the last resolution while the frontier stood at k
         pts.append([k, round(cum / n, 5), last, c])
     out["pts"] = pts
+    # the cumulative number resolved on each date, for the calendar-time view
+    byday = {}
+    for i, s in enumerate(res):
+        byday[s] = i + 1
+    out["byday"] = [[k, v] for k, v in sorted(byday.items())]
     # other curve families (same data): how much the answer depends on the assumed shape of the upper tail
     out["fam"] = {}
     for f in ("normal", "loglog"):
