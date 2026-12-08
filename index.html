@@ -1194,7 +1194,7 @@ let mY='linear',mX='eci',mG='both',mOld=false,mFit=null,mHi='',mOff=new Set(),mA
 const M_OLD=['FrontierMath-2025-02-28-Private','FrontierMath-Tier-4-2025-07-01-Private'];   // replaced by the v2 sets in June 2026; no model scored on them since April 2026. Hidden on the first chart unless asked for
 const M_SHOW=['binder','fm_open','erdos'];   // collections drawn on the first chart (the rest are in the range chart and the table)
 const mSig=z=>1/(1+Math.exp(-z)),mLogit=p=>Math.log(p/(1-p)),mEsc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-const mShort=n=>n.replace('FrontierMath-','FrontierMath ').replace('-Private','').replace('-v2',' v2').replace('Tiers-1-3','Tiers 1–3').replace('Tier-4','Tier 4').replace('-2025-02-28',' (Feb 2025)').replace('-2025-07-01',' (Jul 2025)').replace(' 2024-2025','').replace('Erdos','Erdős');
+const mShort=n=>n.replace('FrontierMath-','FrontierMath ').replace('-Private','').replace('-v2',' v2').replace('Tiers-1-3','Tiers 1–3').replace('Tier-4','Tier 4').replace(' 2025-02-28',' (Feb 2025)').replace('-2025-07-01',' (Jul 2025)').replace(' 2024-2025','').replace('Erdos','Erdős');
 // a benchmark's scores as [{m: model row, s: score}]: from RAW, or carried in the row itself for FrontierMath Erdős, which is not in ECI
 const mPts=(b,raw)=>b.p?b.p.map(p=>({m:[p[0]+(p[4]?' (ECI from the 8 Dec data)':''),null,p[1],p[2]],s:p[3]})):(raw.get(b.name)||{p:[]}).p.map(p=>({m:RAW.models[p[0]],s:p[1]}));
 function buildMath(){
